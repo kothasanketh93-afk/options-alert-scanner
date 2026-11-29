@@ -12,3 +12,7 @@ Protocol: sessions split 60/20/20 DEV/VALID/OOS by date, per index.
 PASS -> freeze as `<INDEX>_<family>_v2`, FORWARD paper shadow in December only. FAIL -> "no edge found"; no re-tuning.
 
 Caveats: BANKNIFTY/MIDCPNIFTY have only ~12 monthly expiries (small samples, low power). 64 configs/index means DEV winners are partly luck. Tuning cannot create an edge the signals lack. Nothing here authorises real money.
+
+## Result (VM run 2026-11-29) and what was deployed to SHADOW
+No index passed the full protocol. NIFTY: all 16 configs negative on VALID. BANKNIFTY/MIDCPNIFTY: n<40 on DEV (too little data). SENSEX level_break (stop 1.0, target 2.5, full-day) was positive on DEV (+3.76%, n=54) and VALID (+3.02%, n=15 - below the n>=20 rule).
+Deployed 2026-11-29 (shadow only, no alerts): old sweep / bos / order_block / ema_cross detectors and fib_pivot_4d removed from the NSE engines (MCX untouched, history stays in ledgers). `scripts/app/engines/sweep_reversal/index_v2.py` holds 16 frozen names `<INDEX>_<family>_v2`; only `SENSEX_level_break_v2` (CANDIDATE) is enabled, the rest are RESEARCH/disabled. Judge in December forward data; change a rule only as a new version.

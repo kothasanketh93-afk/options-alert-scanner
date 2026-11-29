@@ -17,7 +17,7 @@ LABELS = {"fib_pivot": "Fib pivot", "fib_pivot_ema20": "Fib pivot, EMA20 trend",
           "live_scored": "Live alerts (scored)", "trade_score_late": "Main scanner, 14:00+ slice", "trade_score_filt": "Main scanner, filtered", "trade_score_cap1": "Main scanner, first 1/day", "trade_score_cap2": "Main scanner, first 2/day", "trade_score_cap3": "Main scanner, first 3/day", "fib_pivot_filt": "Fib pivot, filtered", "fvg_filt": "Fair value gap, filtered", "orb15": "ORB 15-min", "pivot_break": "Pivot break",
           "sweep": "Liquidity sweep", "sweep_fvg": "Sweep + FVG", "amd": "AMD", "oi_flow": "OI flow",
           "fvg": "Fair value gap", "ema_pb": "EMA pullback", "gap_orb": "Gap and go", "sess_orb": "Session ORB",
-          "sess_sweep": "Session sweep", "bos": "Break of structure", "order_block": "Order block", "pdhl_retest": "PDH/PDL retest", "vwap_pb": "VWAP pullback", "ema_cross": "EMA crossover"}
+          "sess_sweep": "Session sweep", "bos": "Break of structure", "order_block": "Order block", "pdhl_retest": "PDH/PDL retest", "vwap_pb": "VWAP pullback", "ema_cross": "EMA crossover", "SENSEX_level_break_v2": "SENSEX level break v2 (candidate)"}
 SKIP = {"NOT_ENTERED", "AMBIGUOUS"}
 # Filtered slices (2026-11-18, hypothesis from 10 days of data -- NOT applied to live): drop expiry-day trades and the 10:35-11:35 dead zone.
 FILT_STRATS = ("trade_score", "fib_pivot", "fvg")

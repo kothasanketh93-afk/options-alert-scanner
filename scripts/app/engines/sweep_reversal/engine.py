@@ -8,12 +8,12 @@ from filters import liquidity_ok
 from levels import estimated_holding_minutes
 from scanner import current_session
 
-from . import signals
+from . import signals, index_v2
 
 _logger = get_logger("sweep_reversal")
 
 
-def _build_setup(strategy, symbol, signal, atr, session, wide_prev_day=None):
+def _build_setup(strategy, symbol, signal, atr, session, wide_prev_day=None, levels_cfg=None):
     direction = signal["direction"]
     underlying_key = resolve_underlying_key(symbol)
     atm_strike, spot_price = get_atm_strike(symbol)
@@ -28,7 +28,13 @@ def _build_setup(strategy, symbol, signal, atr, session, wide_prev_day=None):
     if not liquidity_ok(leg["oi"], leg["volume"], leg["bid"], leg["ask"], premium, symbol):
         _logger.info("SWEEP_REJECTED %s %s %s: liquidity gate failed", strategy, symbol, direction)
         return None
-    lv = signals.option_levels(premium, delta, signal["signal_close"], signal["extreme"], atr, direction)
+    if levels_cfg:      # V2 fixed ATR-multiple stop/target (same geometry as the backtest: stop/target = |delta| x ATR x mult, single target)
+        d = abs(delta) * atr
+        sl = max(premium - d * levels_cfg["stop_atr"], premium * 0.5)
+        tg = premium + d * levels_cfg["target_atr"]
+        lv = {"stop_loss": round(sl, 2), "target_1": round(tg, 2), "target_2": round(tg, 2), "risk_underlying": round(atr * levels_cfg["stop_atr"], 2)}
+    else:
+        lv = signals.option_levels(premium, delta, signal["signal_close"], signal["extreme"], atr, direction)
     rr = (lv["target_1"] - premium) / (premium - lv["stop_loss"]) if premium > lv["stop_loss"] else 0.0
     fvg = signal.get("fvg")
     reasons = {
@@ -91,15 +97,12 @@ def _scan_symbol(symbol, session, state=None, now_mins=None):
                 out.append(fs)
         except Exception as exc:
             _logger.error("OIFLOW_FAILED %s: %s: %s", symbol, type(exc).__name__, exc)
-    for name, fn in (("sweep", signals.detect_sweep), ("sweep_fvg", signals.detect_sweep_fvg),
+    for name, fn in (("sweep_fvg", signals.detect_sweep_fvg),
                      ("amd", signals.detect_amd), ("fvg", None),
                      ("ema_pb", lambda c, ph, pl: signals.detect_ema_pullback(c, signals.NSE_EMA_WINDOW)),
                      ("gap_orb", lambda c, ph, pl: signals.detect_gap_orb(c, prev.get("close"))),
-                     ("bos", lambda c, ph, pl: signals.detect_bos(c, atr)),
-                     ("order_block", lambda c, ph, pl: signals.detect_order_block(c, atr)),
                      ("pdhl_retest", lambda c, ph, pl: signals.detect_pdhl_retest(c, ph, pl, atr)),
-                     ("vwap_pb", lambda c, ph, pl: signals.detect_vwap_pullback(c)),
-                     ("ema_cross", lambda c, ph, pl: signals.detect_ema_cross(c, signals.NSE_EMA_WINDOW))):
+                     ("vwap_pb", lambda c, ph, pl: signals.detect_vwap_pullback(c))):
         try:
             sig = signals.detect_fvg(today, atr) if fn is None else fn(today, prev["high"], prev["low"])
             if sig:
@@ -108,6 +111,14 @@ def _scan_symbol(symbol, session, state=None, now_mins=None):
                     out.append(s)
         except Exception as exc:        # one detector failing must never take down the others (or the live run)
             _logger.error("SWEEP_DETECTOR_FAILED %s %s: %s: %s", name, symbol, type(exc).__name__, exc)
+    try:     # per-index V2 strategies (index_v2.py); only ENABLED registry entries run
+        now_m = int(str(today[-1]["timestamp"])[11:13]) * 60 + int(str(today[-1]["timestamp"])[14:16])
+        for name, sig, cfg in index_v2.detect_index_v2(symbol, today, prev, atr, now_m):
+            s = _build_setup(name, symbol, sig, atr, session, levels_cfg=cfg)
+            if s:
+                out.append(s)
+    except Exception as exc:
+        _logger.error("INDEX_V2_FAILED %s: %s: %s", symbol, type(exc).__name__, exc)
     return out
 
 

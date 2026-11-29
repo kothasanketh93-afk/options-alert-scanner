@@ -70,6 +70,5 @@ def test_multi_day_pe_picks_first_crossed_and_needs_fresh_cross():
     assert not cc.detect_close_confirmation_multi(stale, [old], "PE")["confirmed"]
 
 
-def test_4d_variant_configured():
-    v = [x for x in config.FIB_PIVOT_VARIANTS if x["name"] == "fib_pivot_4d"]
-    assert v and v[0]["pivot_days"] == 4
+def test_4d_variant_retired():
+    assert not [x for x in config.FIB_PIVOT_VARIANTS if x["name"] == "fib_pivot_4d"]
