@@ -48,11 +48,15 @@ class Api:
             try:
                 r = requests.get(url, headers=self.h, params=params, timeout=30)
             except requests.RequestException as e:
+                print(f"    network error ({type(e).__name__}), retry {attempt + 1}/6", flush=True)
                 time.sleep(2 * (attempt + 1))
                 continue
             if r.status_code == 429:
+                print(f"    HTTP 429 rate limit, waiting {10 * (attempt + 1)}s (retry {attempt + 1}/6)", flush=True)
                 time.sleep(10 * (attempt + 1))
                 continue
+            if r.status_code in (401, 403):
+                sys.exit(f"HTTP {r.status_code}: token rejected/expired - stop and refresh UPSTOX_ACCESS_TOKEN")
             try:
                 return r.status_code, r.json()
             except ValueError:
