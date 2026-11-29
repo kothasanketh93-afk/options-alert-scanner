@@ -116,6 +116,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--hist"); p.add_argument("--out", default="bt_strat_out"); p.add_argument("--only", help="comma list: rfp,fib_pivot,orb15,pivot_break,pdhl_retest,vwap_scalp")
     p.add_argument("--index", help="comma list to limit indexes")
+    p.add_argument("--cuts", help="DEV|VALID|OOS boundaries as DATE1,DATE2 (default: 60%%/80%% of trade dates)")
     a = p.parse_args()
     global HIST
     if a.hist:
@@ -129,7 +130,12 @@ def main():
     orb = importlib.util.module_from_spec(_sp); _sp.loader.exec_module(orb)
     FIB = {"fib_pivot": {}, "fib_pivot_ema20": {"ema": 20}, "fib_pivot_5m": {"interval": 5}, "fib_pivot_retest": {"mode": "retest"},
            "fib_pivot_itm1": {"moneyness": "ITM1"}, "fib_pivot_4d": {"pivot_days": 4}}
-    want = set(a.only.split(",")) if a.only else {"rfp", "fib_pivot", "orb15", "pivot_break", "pdhl_retest", "vwap_scalp"}
+    # V2 strategies (pre-registered, see docs/STRATEGY_V2_PREREGISTRATION.md): same signal code + day-regime gate (+ confluence), fixed before any V2 result was seen
+    V2 = {"fib_pivot_trend_retest": {"mode": "retest", "regime": True, "window": (9 * 60 + 45, 13 * 60 + 30)},
+          "fib_pivot_confluence": {"pivot_days": 4, "regime": True, "confluence": True, "window": (9 * 60 + 45, 13 * 60 + 30)}}
+    old = {"rfp", "fib_pivot", "orb15", "pivot_break", "pdhl_retest", "vwap_scalp"}
+    want = set(a.only.split(",")) if a.only else old
+    fib_sel = {k: v for k, v in {**FIB, **V2}.items() if (k in want) or (k in FIB and "fib_pivot" in want and k not in V2)}
     rows = []
     indexes = a.index.split(",") if a.index else ["NIFTY", "BANKNIFTY", "SENSEX", "MIDCPNIFTY"]
     for idx in indexes:
@@ -199,16 +205,40 @@ def main():
                     sig = rfp_mod.detect(idx, t, allc, atr) if atr else None
                     if sig:
                         trade("rfp", i, sig, 5, today5, "ATM", dyn)
-            if "fib_pivot" in want:
+            ts5 = {c["timestamp"]: j for j, c in enumerate(today5)}
+
+            def regime_gate(direction, end_ts5):
+                """RFP day-regime vote using 5m candles up to end_ts5 (inclusive); CE needs UP, PE needs DOWN (and the instrument's pe_min_score)."""
+                j = ts5.get(end_ts5)
+                if j is None or j + 1 < rfp_mod.MIN_CANDLES_FOR_REGIME:
+                    return False
+                t5 = today5[: j + 1]; atr5 = compute_atr((tail5 + t5)[-80:])
+                if not atr5:
+                    return False
+                rg = rfp_mod.regime(t5, atr5)
+                if direction == "CE":
+                    return rg["regime"] == "UP"
+                return rg["regime"] == "DOWN" and abs(rg["score"]) >= rfp_mod.PARAMS.get(idx, {"pe_min_score": 3})["pe_min_score"]
+
+            if "vwap_trend_pullback" in want and idx in rfp_mod.NSE_SYMBOLS:
+                w0, w1 = 9 * 60 + 45, 14 * 60
+                for i in range(orb.SCALP_MIN_CANDLES, len(today5)):
+                    if not (w0 <= mins(today5[i]["timestamp"]) <= w1):
+                        continue
+                    sig = orb.detect_vwap_scalp(today5[: i + 1], (w0, w1))
+                    if sig and regime_gate(sig["direction"], today5[i]["timestamp"]):
+                        trade("vwap_trend_pullback", i, sig, 5, today5, "ATM", dyn, 2)
+            if fib_sel:
                 prevd = [daily[d] for d in prevs]
-                for name, v in FIB.items():
+                for name, v in fib_sel.items():
                     iv = v.get("interval", 15); ema_p = v.get("ema", 9); mode = v.get("mode", "cross"); mny = v.get("moneyness", "ATM")
                     pd_n = v.get("pivot_days", 1)
                     cs_today, cs_tail = (today5, tail5) if iv == 5 else (today15, tail15)
                     pv_sets = [pivot_calc.compute_fibonacci_pivots(*prevd[-1 - k]) for k in range(pd_n)]
+                    w0, w1 = v.get("window", (9 * 60 + 30, 14 * 60 + 30))
                     for i in range(1, len(cs_today)):
                         m = mins(cs_today[i]["timestamp"])
-                        if m < 9 * 60 + 30 or m > 14 * 60 + 30:
+                        if m < w0 or m > w1:
                             continue
                         allc = (cs_tail + cs_today[: i + 1])[-(60 if iv == 5 else 30):]
                         if len(allc) < max(ema_p, 14) + 2:
@@ -227,6 +257,14 @@ def main():
                             else:
                                 cf = cc.detect_close_confirmation(allc, pv_sets[0], direction)
                             if cf.get("confirmed"):
+                                if v.get("confluence"):      # >=1 other level (any day's pivot set, same side) within 0.25 ATR of the crossed level
+                                    near = sum(1 for x in cf.get("pool", []) if 0 < abs(x - cf["level_value"]) <= 0.25 * atr) + sum(1 for x in cf.get("pool", []) if x == cf["level_value"]) - 1
+                                    if near < 1:
+                                        continue
+                                if v.get("regime"):
+                                    b = mins(cs_today[i]["timestamp"]) + (15 if iv == 15 else 5) - 5
+                                    if not regime_gate(direction, f"{day}T{b // 60:02d}:{b % 60:02d}:00"):
+                                        continue
                                 sig = {"direction": direction, "level_name": cf["level_name"]}
                                 trade(name, i, sig, iv, cs_today, mny, dyn)
             if "orb15" in want and idx in ("NIFTY", "BANKNIFTY"):
@@ -265,6 +303,8 @@ def main():
         print("no trades"); return
     T.to_csv(out / "strategy_trades.csv", index=False)
     alld = sorted(T.date.unique()); n = len(alld); cut1, cut2 = alld[int(n * 0.6)], alld[int(n * 0.8)]
+    if a.cuts:
+        cut1, cut2 = a.cuts.split(",")
     T["period"] = np.where(T.date < cut1, "DEV", np.where(T.date < cut2, "VALID", "OOS"))
     rng = np.random.default_rng(7)
 
@@ -296,6 +336,14 @@ def main():
     print(S[(S.model == "T2") & (S.period == "ALL")].drop(columns=["model", "period"]).to_string(index=False))
     print("\nby index (T1, ALL):")
     print(pd.DataFrame(byidx).to_string(index=False))
+    V2N = {"vwap_trend_pullback", "fib_pivot_trend_retest", "fib_pivot_confluence"}
+    if V2N & set(T.strategy):
+        print("\nPRE-REGISTERED ACCEPTANCE (V2): VALID+OOS (dates >= %s), model T1: n>=100, mean net %% > +3, 90%% CI low > 0, and OOS mean > 0" % cut1)
+        for s_ in sorted(V2N & set(T.strategy)):
+            t = T[(T.strategy == s_) & (T.model == "T1") & (T.period != "DEV")]
+            r, ro = agg(t), agg(t[t.period == "OOS"])
+            ok = bool(r and r["n"] >= 100 and r["net_pct"] > 3 and r["ci_lo"] > 0 and ro and ro["net_pct"] > 0)
+            print(f"  {s_:26} VALID+OOS n={r['n'] if r else 0} net={r['net_pct'] if r else None}% CI[{r['ci_lo'] if r else None},{r['ci_hi'] if r else None}] OOS n={ro['n'] if ro else 0} net={ro['net_pct'] if ro else None}%  -> {'PASS' if ok else 'FAIL (drop, no re-tuning)'}")
     print(f"\nfiles in {out}/")
 
 
