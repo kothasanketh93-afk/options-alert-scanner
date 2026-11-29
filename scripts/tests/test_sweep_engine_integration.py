@@ -35,8 +35,9 @@ def test_engine_builds_sweep_setup(monkeypatch=None):
         state = {}
         out = E.detect_all_sweep_setups(state, 9 * 60 + 40)
         names = {s["strategy"] for s in out}
-        assert "sweep" in names
-        s = next(x for x in out if x["strategy"] == "sweep")
+        assert "sweep" not in names                       # plain sweep retired 2026-11-29; the setup builder still works on its signal
+        sig = E.signals.detect_sweep(CANDLES, 120.0, 100.0)
+        s = E._build_setup("sweep", "NIFTY", sig, 1.0, "MORNING")
         assert s["direction"] == "CE" and s["stop_loss"] < s["alert_premium"] < s["target_1"] < s["target_2"]
         assert s["sweep_extreme"] == 99 and s["instrument_key"] == "K1"
         assert state["flow_snap"]["NIFTY"][0]["call_oi"] == 5000   # snapshot stored for the OI-flow proxy
