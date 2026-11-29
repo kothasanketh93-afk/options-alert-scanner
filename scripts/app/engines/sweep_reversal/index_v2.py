@@ -2,8 +2,8 @@
 Per-index V2 shadow strategies (2026-11-29). SHADOW ONLY, never Telegram. Names: <INDEX>_<family>_v2.
 Rules mirror deploy/backtest/tune_per_index.py (same signal logic, evaluated on the latest 5m candle). Parameters are FROZEN
 per index in REGISTRY; changing one index never touches another. A rule change = a new version suffix (_v3), never an edit.
-Status: CANDIDATE = positive on DEV and VALID (small sample) -> forward paper only. RESEARCH = no edge shown; disabled by default
-(flip enabled=True to collect forward data). Evidence: docs/PER_INDEX_TUNING_PREREGISTRATION.md, 2026-11-29 run.
+Status: CANDIDATE = positive on DEV and VALID (small sample) -> forward paper only. RESEARCH = no edge shown; ENABLED from 2026-11-29 (user: capture data) purely to collect forward evidence
+(set enabled=False to stop). Evidence: docs/PER_INDEX_TUNING_PREREGISTRATION.md, 2026-11-29 run.
 Live shadow takes ONE trade per strategy+symbol per day (backtest allowed 2) - a known, documented difference.
 """
 from __future__ import annotations
@@ -21,15 +21,15 @@ def _cfg(status, stop, tgt, window, enabled):
 # stop/target = ATR multiples on the underlying, scaled by option delta (backtest: delta 0.5). DEV-best configs from the 2026-11-29 run.
 REGISTRY = {
     "SENSEX": {"level_break": _cfg("CANDIDATE", 1.0, 2.5, "full", True),
-               "trend_pullback": _cfg("RESEARCH", 1.5, 1.5, "full", False),
-               "chop_fade": _cfg("RESEARCH", 1.5, 2.5, "full", False),
-               "orb_gap": _cfg("RESEARCH", 1.5, 1.5, "full", False)},
-    "NIFTY": {"orb_gap": _cfg("RESEARCH", 1.5, 1.5, "full", False),
-              "trend_pullback": _cfg("RESEARCH", 1.5, 1.5, "morning", False),
-              "level_break": _cfg("RESEARCH", 1.5, 2.5, "morning", False),
-              "chop_fade": _cfg("RESEARCH", 1.5, 2.5, "morning", False)},
-    "BANKNIFTY": {f: _cfg("RESEARCH", 1.5, 2.5, "full", False) for f in FAMILIES},      # too little data to tune (12 expiries)
-    "MIDCPNIFTY": {f: _cfg("RESEARCH", 1.5, 2.5, "full", False) for f in FAMILIES},
+               "trend_pullback": _cfg("RESEARCH", 1.5, 1.5, "full", True),
+               "chop_fade": _cfg("RESEARCH", 1.5, 2.5, "full", True),
+               "orb_gap": _cfg("RESEARCH", 1.5, 1.5, "full", True)},
+    "NIFTY": {"orb_gap": _cfg("RESEARCH", 1.5, 1.5, "full", True),
+              "trend_pullback": _cfg("RESEARCH", 1.5, 1.5, "morning", True),
+              "level_break": _cfg("RESEARCH", 1.5, 2.5, "morning", True),
+              "chop_fade": _cfg("RESEARCH", 1.5, 2.5, "morning", True)},
+    "BANKNIFTY": {f: _cfg("RESEARCH", 1.5, 2.5, "full", True) for f in FAMILIES},      # too little data to tune (12 expiries)
+    "MIDCPNIFTY": {f: _cfg("RESEARCH", 1.5, 2.5, "full", True) for f in FAMILIES},
 }
 
 
