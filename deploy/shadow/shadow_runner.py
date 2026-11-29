@@ -1,0 +1,168 @@
+"""
+Shadow runner: runs the REAL scanner code (scripts/main.py or scripts/mcx_main.py) on a second machine
+without any side effect on the live system.
+
+  python deploy/shadow/shadow_runner.py nse
+  python deploy/shadow/shadow_runner.py mcx
+
+What is blocked (so the GitHub Actions run stays the only live runner):
+  * Telegram / ntfy / FCM / chart messages  -> written to  <SHADOW_HOME>/outbox/DATE.jsonl instead
+  * every git commit / push / pull / fetch  -> skipped (the state branch is cloned ONCE per day, read-only use)
+  * save_state / scan-log writes             -> plain local files inside <SHADOW_HOME>/state_branch
+
+Own state: the shadow starts each day with an EMPTY state for today (today's files are deleted from the clone),
+so it makes its own decisions from the same market data, which is exactly what compare_report.py compares.
+Nothing here changes live behaviour; this file only wraps the existing code.
+
+Env (put in .env, see .env.example): same broker secrets as the workflow, plus STATE_REPO / STATE_REPO_TOKEN
+(read access is enough). SHADOW_HOME defaults to ~/scanner_shadow.
+"""
+import json
+import logging
+import os
+import shutil
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "scripts"))
+IST = timezone(timedelta(hours=5, minutes=30))
+HOME = Path(os.environ.get("SHADOW_HOME") or (Path.home() / "scanner_shadow"))
+
+
+def _load_dotenv(path: Path):
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+def _jsonl(path: Path, obj: dict):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(obj, default=str) + "\n")
+
+
+def main(market: str) -> int:
+    _load_dotenv(REPO / ".env")
+    os.environ["SHADOW_RUNNER"] = "1"
+    os.environ.setdefault("GITHUB_TOKEN", "shadow-no-push")          # auth.get_github_token() only needs it to exist
+    os.environ.setdefault("REPO_URL", "https://github.com/kothasanketh93-afk/options-alert-scanner.git")
+    os.environ.setdefault("TZ", "Asia/Kolkata")
+    os.chdir(REPO)
+    started = datetime.now(IST)
+    today = started.strftime("%Y-%m-%d")
+
+    import state as state_mod
+    import scan_log_store
+    import subprocess
+
+    clone = HOME / "state_branch"
+    state_mod.STATE_CLONE_DIR = clone
+    scan_log_store.STATE_CLONE_DIR = clone
+    HOME.mkdir(parents=True, exist_ok=True)
+
+    # 1) once per day: fresh read-only clone of the state branch, then drop today's files (shadow starts empty)
+    marker = HOME / "day.txt"
+    if not marker.exists() or marker.read_text().strip() != today or not clone.exists():
+        shutil.rmtree(clone, ignore_errors=True)
+        state_mod.ensure_state_branch_checked_out(os.environ["REPO_URL"], os.environ["GITHUB_TOKEN"], allow_create=False)
+        for rel in (f"state/{today}.json", f"mcx/state/{today}.json", f"scan_logs/{today}.jsonl"):
+            (clone / rel).unlink(missing_ok=True)
+        marker.write_text(today)
+
+    # 2) block every git write/sync from now on
+    real_run = state_mod._run
+
+    def guarded_run(cmd, cwd=None, check=True):
+        if cmd and cmd[0] == "git" and len(cmd) > 1 and cmd[1] in ("push", "pull", "fetch", "commit", "clone"):
+            return subprocess.CompletedProcess(cmd, 0, stdout="shadow: git blocked", stderr="")
+        return real_run(cmd, cwd=cwd, check=check)
+
+    state_mod._run = guarded_run
+    scan_log_store._run = guarded_run
+    state_mod._safe_pull = lambda cwd: True
+    scan_log_store._safe_pull = lambda cwd: True
+    state_mod.ensure_state_branch_checked_out = lambda *a, **k: None
+
+    def local_save(state, commit_message, max_retries=6):
+        p = state_mod._state_file_path(state["date"])
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(state, indent=2, default=str), encoding="utf-8")
+        tmp.replace(p)
+
+    state_mod.save_state = local_save
+
+    # 3) divert every outgoing message to a local outbox
+    outbox = HOME / "outbox" / f"{today}.jsonl"
+
+    def divert(kind):
+        def _f(*args, **kwargs):
+            text = args[0] if args else kwargs.get("text", "")
+            _jsonl(outbox, {"t": datetime.now(IST).isoformat(), "market": market, "kind": kind, "text": str(text)[:2000]})
+            return {"shadow": True}
+        return _f
+
+    import telegram_notify, ntfy_notify, fcm_notify, chart_notify
+    for fn in ("send", "send_document", "send_photo", "push"):
+        setattr(telegram_notify, fn, divert(f"telegram.{fn}"))
+    ntfy_notify.publish = divert("ntfy")
+    fcm_notify.publish = divert("fcm")
+    chart_notify.later = lambda *a, **k: False
+    chart_notify.flush = lambda *a, **k: 0
+
+    # 4) count noisy log lines for the comparison report
+    counts = {"error": 0, "warning": 0, "http403": 0}
+
+    class Counter(logging.Handler):
+        def emit(self, rec):
+            msg = rec.getMessage()
+            if rec.levelno >= logging.ERROR:
+                counts["error"] += 1
+            elif rec.levelno >= logging.WARNING:
+                counts["warning"] += 1
+            if "403" in msg:
+                counts["http403"] += 1
+
+    logging.getLogger("trading_system").addHandler(Counter())
+    fh = logging.FileHandler(HOME / f"run_{today}.log", encoding="utf-8")
+    fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    logging.getLogger().addHandler(fh)
+
+    # 5) run the real entry point
+    t0 = time.monotonic()
+    rc, err = 0, None
+    try:
+        if market == "mcx":
+            import mcx_main
+            r = mcx_main.main()
+        else:
+            import main as nse_main
+            r = nse_main.main()
+        rc = r if isinstance(r, int) else 0
+    except SystemExit as e:
+        rc = e.code if isinstance(e.code, int) else 1
+    except Exception as e:  # noqa: BLE001 - recorded, never raised: the scheduler must keep going
+        rc, err = 1, f"{type(e).__name__}: {e}"
+        logging.getLogger("trading_system").exception("shadow run failed")
+    slot = started.replace(second=0, microsecond=0)
+    slot = slot - timedelta(minutes=slot.minute % 5)
+    _jsonl(HOME / "runs" / f"{today}.jsonl", {
+        "market": market, "slot": slot.isoformat(), "start": started.isoformat(),
+        "delay_s": round((started - slot).total_seconds(), 1),
+        "duration_s": round(time.monotonic() - t0, 1), "rc": rc, "error": err, **counts,
+    })
+    return 0 if rc in (0, None) else 1
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2 or sys.argv[1] not in ("nse", "mcx"):
+        sys.exit("usage: shadow_runner.py nse|mcx")
+    sys.exit(main(sys.argv[1]))
