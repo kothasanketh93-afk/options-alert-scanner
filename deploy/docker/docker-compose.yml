@@ -1,6 +1,6 @@
 services:
   shadow:
-    build: { context: ../.., dockerfile: deploy/docker/Dockerfile }
+    build: { context: ../.., dockerfile: deploy/docker/Dockerfile, network: host }
     restart: always
     env_file: ../../.env
     volumes: [ "shadow-data:/data" ]
