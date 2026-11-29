@@ -21,7 +21,7 @@ def _fmt(x):
     return "-" if x is None else (f"{x:.2f}" if isinstance(x, (int, float)) else str(x))
 
 
-_SWEEP_LABELS = {"sweep_fvg": "Sweep+FVG", "amd": "AMD", "oi_flow": "OI flow", "fvg": "FVG", "ema_pb": "EMA pullback", "gap_orb": "Gap and go", "bos": "Break of structure", "order_block": "Order block", "pdhl_retest": "PDH/PDL retest", "vwap_pb": "VWAP pullback", "ema_cross": "EMA crossover"}
+_SWEEP_LABELS = {"sweep_fvg": "Sweep+FVG", "amd": "AMD", "oi_flow": "OI flow", "fvg": "FVG", "ema_pb": "EMA pullback", "gap_orb": "Gap and go", "bos": "Break of structure", "order_block": "Order block", "pdhl_retest": "PDH/PDL retest", "vwap_pb": "VWAP pullback", "ema_cross": "EMA crossover", "NIFTY_trend_pullback_v2": "NIFTY trend pullback v2", "NIFTY_orb_gap_v2": "NIFTY orb gap v2", "NIFTY_level_break_v2": "NIFTY level break v2", "NIFTY_chop_fade_v2": "NIFTY chop fade v2", "BANKNIFTY_trend_pullback_v2": "BANKNIFTY trend pullback v2", "BANKNIFTY_orb_gap_v2": "BANKNIFTY orb gap v2", "BANKNIFTY_level_break_v2": "BANKNIFTY level break v2", "BANKNIFTY_chop_fade_v2": "BANKNIFTY chop fade v2", "SENSEX_trend_pullback_v2": "SENSEX trend pullback v2", "SENSEX_orb_gap_v2": "SENSEX orb gap v2", "SENSEX_level_break_v2": "SENSEX level break v2", "SENSEX_chop_fade_v2": "SENSEX chop fade v2", "MIDCPNIFTY_trend_pullback_v2": "MIDCPNIFTY trend pullback v2", "MIDCPNIFTY_orb_gap_v2": "MIDCPNIFTY orb gap v2", "MIDCPNIFTY_level_break_v2": "MIDCPNIFTY level break v2", "MIDCPNIFTY_chop_fade_v2": "MIDCPNIFTY chop fade v2"}
 
 
 def lot_sizes_from_rows(master_rows: list) -> dict:

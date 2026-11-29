@@ -12,7 +12,7 @@ from logging_setup import get_logger
 log = get_logger("chart_notify")
 FINAL = {"SL_HIT", "T1_THEN_SL", "T1_THEN_TRAILING_SL", "TRAILING_SL_HIT", "T2_HIT", "EOD_CLOSED", "T1_HIT_THEN_EOD"}
 _LABELS = {"sweep_fvg": "Sweep + FVG", "amd": "AMD", "oi_flow": "OI flow", "fvg": "Fair value gap", "ema_pb": "EMA pullback",
-           "gap_orb": "Gap and go", "bos": "Break of structure", "order_block": "Order block", "pdhl_retest": "PDH/PDL retest", "vwap_pb": "VWAP pullback", "vwap_scalp": "VWAP scalp", "ema_cross": "EMA crossover", "trade_score": "Main scanner",
+           "gap_orb": "Gap and go", "bos": "Break of structure", "order_block": "Order block", "pdhl_retest": "PDH/PDL retest", "vwap_pb": "VWAP pullback", "vwap_scalp": "VWAP scalp", "ema_cross": "EMA crossover", "NIFTY_trend_pullback_v2": "NIFTY trend pullback v2", "NIFTY_orb_gap_v2": "NIFTY orb gap v2", "NIFTY_level_break_v2": "NIFTY level break v2", "NIFTY_chop_fade_v2": "NIFTY chop fade v2", "BANKNIFTY_trend_pullback_v2": "BANKNIFTY trend pullback v2", "BANKNIFTY_orb_gap_v2": "BANKNIFTY orb gap v2", "BANKNIFTY_level_break_v2": "BANKNIFTY level break v2", "BANKNIFTY_chop_fade_v2": "BANKNIFTY chop fade v2", "SENSEX_trend_pullback_v2": "SENSEX trend pullback v2", "SENSEX_orb_gap_v2": "SENSEX orb gap v2", "SENSEX_level_break_v2": "SENSEX level break v2", "SENSEX_chop_fade_v2": "SENSEX chop fade v2", "MIDCPNIFTY_trend_pullback_v2": "MIDCPNIFTY trend pullback v2", "MIDCPNIFTY_orb_gap_v2": "MIDCPNIFTY orb gap v2", "MIDCPNIFTY_level_break_v2": "MIDCPNIFTY level break v2", "MIDCPNIFTY_chop_fade_v2": "MIDCPNIFTY chop fade v2", "trade_score": "Main scanner",
            "chase_bypass": "Chase bypass"}
 
 
