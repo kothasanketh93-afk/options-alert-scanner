@@ -111,6 +111,7 @@ def main(market: str) -> int:
         return _f
 
     import telegram_notify, ntfy_notify, fcm_notify, chart_notify
+    orig_push, orig_fcm_publish = telegram_notify.push, fcm_notify.publish      # originals, kept for the optional app push
     for fn in ("send", "send_document", "send_photo", "push"):
         setattr(telegram_notify, fn, divert(f"telegram.{fn}"))
     if os.environ.get("SHADOW_ALERTS", "").strip() == "1":
@@ -137,6 +138,23 @@ def main(market: str) -> int:
         telegram_notify.send = tg_send
     ntfy_notify.publish = divert("ntfy")
     fcm_notify.publish = divert("fcm")
+    if os.environ.get("SHADOW_APP_PUSH", "").strip() == "1":
+        # Real push to the Android app (FCM), text tagged [AZ]. Needs FCM_SERVICE_ACCOUNT_JSON + R2_* (device list) in .env.
+        # The live GitHub push still arrives too, so each alert shows twice in the app: the [AZ] one is this machine's.
+        real_fcm = orig_fcm_publish
+        _tag = os.environ.get("SHADOW_ALERT_TAG", "[AZ] ")
+        _log_fcm = divert("fcm")
+
+        def app_push(text, *a, **k):
+            _log_fcm(text)
+            try:
+                return real_fcm(_tag + str(text), *a, **k)
+            except Exception as e:  # noqa: BLE001 - push failure must never stop the scan
+                logging.getLogger("trading_system").warning("shadow app push failed: %s", e)
+                return 0
+
+        fcm_notify.publish = app_push
+        telegram_notify.push = orig_push     # original push() -> reaches app_push via fcm_notify.publish (ntfy stays diverted)
     chart_notify.later = lambda *a, **k: False
     chart_notify.flush = lambda *a, **k: 0
 
