@@ -113,6 +113,28 @@ def main(market: str) -> int:
     import telegram_notify, ntfy_notify, fcm_notify, chart_notify
     for fn in ("send", "send_document", "send_photo", "push"):
         setattr(telegram_notify, fn, divert(f"telegram.{fn}"))
+    if os.environ.get("SHADOW_ALERTS", "").strip() == "1":
+        # Alerts from this machine reach YOUR Telegram, tagged [AZ] so they are never confused with the live GitHub ones.
+        # Only Telegram (text); app push / ntfy stay diverted so the phone app does not get duplicates. State is still not written to GitHub.
+        # Optional SHADOW_TELEGRAM_CHAT_ID sends them to a separate chat instead of the main one.
+        import requests
+        tag = os.environ.get("SHADOW_ALERT_TAG", "[AZ] ")
+        _log_only = divert("telegram.send")
+
+        def tg_send(text, critical=False):
+            _log_only(text)
+            tok = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+            chat = os.environ.get("SHADOW_TELEGRAM_CHAT_ID") or os.environ.get("TELEGRAM_CHAT_ID", "")
+            if not tok or not chat:
+                return {"shadow": True, "sent": False}
+            try:
+                requests.post(f"https://api.telegram.org/bot{tok}/sendMessage", timeout=15,
+                              data={"chat_id": chat, "text": tag + str(text), "parse_mode": "HTML"})
+            except Exception as e:  # noqa: BLE001 - alert failure must never stop the scan
+                logging.getLogger("trading_system").warning("shadow alert failed: %s", e)
+            return {"shadow": True, "sent": True}
+
+        telegram_notify.send = tg_send
     ntfy_notify.publish = divert("ntfy")
     fcm_notify.publish = divert("fcm")
     chart_notify.later = lambda *a, **k: False
