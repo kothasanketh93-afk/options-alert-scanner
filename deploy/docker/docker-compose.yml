@@ -1,0 +1,11 @@
+services:
+  shadow:
+    build: { context: ../.., dockerfile: deploy/docker/Dockerfile }
+    restart: always
+    env_file: ../../.env
+    volumes: [ "shadow-data:/data" ]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import time,os;assert time.time()-os.path.getmtime('/data/health.txt')<120"]
+      interval: 60s
+      retries: 3
+volumes: { shadow-data: {} }
