@@ -3,6 +3,7 @@ services:
     build: { context: ../.., dockerfile: deploy/docker/Dockerfile, network: host }
     restart: always
     network_mode: host
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
     env_file: ../../.env
     volumes: [ "shadow-data:/data" ]
     healthcheck:

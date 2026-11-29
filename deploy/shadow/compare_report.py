@@ -100,12 +100,15 @@ def runs_summary(date: str) -> dict:
 
 def main():
     load_dotenv()
-    date = sys.argv[1] if len(sys.argv) > 1 else datetime.now(IST).strftime("%Y-%m-%d")
+    date = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1][:2] == "20" else datetime.now(IST).strftime("%Y-%m-%d")
+    which = sys.argv[2].lower() if len(sys.argv) > 2 else "all"          # nse | mcx | all
     live_dir = refresh_live_clone()
     sh = HOME / "state_branch"
     lines = [f"# Shadow vs GitHub: {date}", ""]
     tot_match = tot = 0
     for market, rel in (("NSE", f"state/{date}.json"), ("MCX", f"mcx/state/{date}.json")):
+        if which != "all" and which.upper() != market:
+            continue
         live, shadow = trades_of(live_dir / rel, market), trades_of(sh / rel, market)
         pairs, ol, os_ = match(live, shadow)
         same_status = sum(1 for a, b in pairs if a["status"] == b["status"])
@@ -133,11 +136,16 @@ def main():
                      f"start delay avg {r['delay_avg']}s / max {r['delay_max']}s, duration avg {r['dur_avg']}s / p95 {r['dur_p95']}s")
     lines += ["", f"**Overall signal match: {tot_match}/{tot}**" + (f" = {100 * tot_match / tot:.1f}%" if tot else " (no signals today)"),
               "Gate: >= 99% for 5 consecutive days before any cutover."]
+    runs_txt = "; ".join(f"{m.upper()} runs {r['runs']} fail {r['failed']} 403 {r['http403']} avg {r['dur_avg']}s" for m, r in rs.items()) or "no shadow runs"
+    summary = f"{which.upper()} {date}: match {tot_match}/{tot}" + (f" ({100 * tot_match / tot:.0f}%)" if tot else "") + f" | {runs_txt}"
+    (HOME / "reports").mkdir(parents=True, exist_ok=True)
+    (HOME / "reports" / f"{date}.summary.txt").write_text(summary, encoding="utf-8")
     text = "\n".join(lines)
     out = HOME / "reports" / f"{date}.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8")
     print(text)
+    print("SUMMARY: " + summary)
 
 
 if __name__ == "__main__":
