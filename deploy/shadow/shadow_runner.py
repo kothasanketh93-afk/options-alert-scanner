@@ -154,6 +154,16 @@ def main(market: str) -> int:
                 return 0
 
         fcm_notify.publish = app_push
+        if os.environ.get("SHADOW_ALERTS", "").strip() != "1":
+            _tg_log = divert("telegram.send")
+
+            def send_critical_to_app(text, critical=False):
+                _tg_log(text)                      # Telegram stays off; failure alerts still reach the app like the live ones
+                if critical:
+                    app_push(text, priority=4)
+                return {"shadow": True}
+
+            telegram_notify.send = send_critical_to_app
         telegram_notify.push = orig_push     # original push() -> reaches app_push via fcm_notify.publish (ntfy stays diverted)
     chart_notify.later = lambda *a, **k: False
     chart_notify.flush = lambda *a, **k: 0
