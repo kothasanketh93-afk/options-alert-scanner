@@ -44,7 +44,9 @@ def notify(text):
         return
     try:
         sys.path.insert(0, str(ROOT / "scripts"))
-        import fcm_notify
+        sys.path.insert(0, str(ROOT / "deploy" / "shadow"))
+        import fcm_notify, shadow_fcm
+        shadow_fcm.install(fcm_notify)
         fcm_notify.publish(TAG + text)
     except Exception as e:  # noqa: BLE001
         print("notify failed:", e, flush=True)

@@ -28,6 +28,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 IST = timezone(timedelta(hours=5, minutes=30))
 HOME = Path(os.environ.get("SHADOW_HOME") or (Path.home() / "scanner_shadow"))
 
@@ -145,6 +146,8 @@ def main(market: str) -> int:
     if os.environ.get("SHADOW_APP_PUSH", "").strip() == "1":
         # Real push to the Android app (FCM), text tagged [AZ]. Needs FCM_SERVICE_ACCOUNT_JSON + R2_* (device list) in .env.
         # The live GitHub push still arrives too, so each alert shows twice in the app: the [AZ] one is this machine's.
+        import shadow_fcm
+        shadow_fcm.install(fcm_notify)      # own notification tag, so [AZ] pushes do not replace the live ones
         real_fcm = orig_fcm_publish
         _tag = os.environ.get("SHADOW_ALERT_TAG", "[AZ] ")
         _log_fcm = divert("fcm")
