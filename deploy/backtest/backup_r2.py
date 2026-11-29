@@ -2,7 +2,7 @@
 Back up the downloaded historical data to Cloudflare R2 (stdlib only; same SigV4 style as scripts/fcm_notify.py).
   set -a; . ./.env; set +a; python3 deploy/backtest/backup_r2.py [--hist DIR] [--prefix backtest-hist]
 * One tar.gz per index (+ _spot, _fut) -> <prefix>/<YYYY-MM-DD>/<NAME>.tar.gz ; NEVER deletes or overwrites anything (new dated folder each run).
-* Uses the R2_* values already in .env (needs write access on the bucket); prints sizes and verifies each upload with a HEAD request.
+* Uses R2_ACCOUNT_ID / R2_BUCKET from .env and R2_BACKUP_ACCESS_KEY_ID / R2_BACKUP_SECRET_ACCESS_KEY (a separate Object Read&Write token) if set, else the R2_* keys (usually read-only -> HTTP 403); prints sizes and verifies each upload with a HEAD request.
 * Does not print keys. Keep this prefix PRIVATE (no public r2.dev / custom-domain access to the bucket).
 """
 import argparse, datetime, hashlib, hmac, os, sys, tarfile, tempfile, urllib.error, urllib.request
@@ -49,7 +49,9 @@ def main():
     p.add_argument("--prefix", default="backtest-hist")
     p.add_argument("--dry-run", action="store_true")
     a = p.parse_args()
-    env = os.environ
+    env = dict(os.environ)
+    if env.get("R2_BACKUP_ACCESS_KEY_ID") and env.get("R2_BACKUP_SECRET_ACCESS_KEY"):   # separate write-enabled token, so the live read-only keys stay untouched
+        env["R2_ACCESS_KEY_ID"], env["R2_SECRET_ACCESS_KEY"] = env["R2_BACKUP_ACCESS_KEY_ID"], env["R2_BACKUP_SECRET_ACCESS_KEY"]
     miss = [n for n in ("R2_ACCOUNT_ID", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY") if not env.get(n)]
     if miss and not a.dry_run:
         sys.exit("missing in env: " + ", ".join(miss))
