@@ -173,15 +173,15 @@ def main(market: str) -> int:
     chart_notify.flush = lambda *a, **k: 0
 
     # 4) count noisy log lines for the comparison report
-    counts = {"error": 0, "warning": 0, "http403": 0}
+    counts = {"log_errors": 0, "log_warnings": 0, "http403": 0}
 
     class Counter(logging.Handler):
         def emit(self, rec):
             msg = rec.getMessage()
             if rec.levelno >= logging.ERROR:
-                counts["error"] += 1
+                counts["log_errors"] += 1
             elif rec.levelno >= logging.WARNING:
-                counts["warning"] += 1
+                counts["log_warnings"] += 1
             if "403" in msg:
                 counts["http403"] += 1
 
