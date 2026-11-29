@@ -26,7 +26,8 @@ from pathlib import Path
 import requests
 
 IST = timezone(timedelta(hours=5, minutes=30))
-INDEX = {"NIFTY": ("NSE_INDEX|Nifty 50", 50), "BANKNIFTY": ("NSE_INDEX|Nifty Bank", 100)}
+INDEX = {"NIFTY": ("NSE_INDEX|Nifty 50", 50), "BANKNIFTY": ("NSE_INDEX|Nifty Bank", 100),
+         "MIDCPNIFTY": ("NSE_INDEX|NIFTY MID SELECT", 25), "SENSEX": ("BSE_INDEX|SENSEX", 100)}  # last two: instrument keys unverified
 BASE = "https://api.upstox.com/v2"
 WINDOW_DAYS = 6          # a weekly contract trades about a week before expiry
 
