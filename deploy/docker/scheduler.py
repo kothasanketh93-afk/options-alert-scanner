@@ -1,5 +1,6 @@
 """In-container scheduler: every 5 minutes on weekdays, runs the shadow runner inside the market windows (IST).
 NSE 09:17-15:32, MCX 17:00-23:30. One run at a time; a run that overruns 10 minutes is killed."""
+import os
 import subprocess
 import sys
 import time
@@ -10,6 +11,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 WINDOWS = {"nse": ((9, 17), (15, 32)), "mcx": ((17, 0), (23, 30))}
 RUNNER = Path(__file__).resolve().parents[1] / "shadow" / "shadow_runner.py"
 HEALTH = Path("/data/health.txt")
+INTERVAL = max(1, int(os.environ.get("SHADOW_INTERVAL_MIN", "5")))   # minutes between runs (.env: SHADOW_INTERVAL_MIN=2)
 
 
 def due(now):
@@ -22,7 +24,7 @@ def due(now):
 last_slot = None
 while True:
     now = datetime.now(IST)
-    slot = now.replace(second=0, microsecond=0) - timedelta(minutes=now.minute % 5)
+    slot = now.replace(second=0, microsecond=0) - timedelta(minutes=now.minute % INTERVAL)
     HEALTH.parent.mkdir(parents=True, exist_ok=True)
     HEALTH.write_text(now.isoformat())
     if slot != last_slot:

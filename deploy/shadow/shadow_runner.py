@@ -207,7 +207,7 @@ def main(market: str) -> int:
         rc, err = 1, f"{type(e).__name__}: {e}"
         logging.getLogger("trading_system").exception("shadow run failed")
     slot = started.replace(second=0, microsecond=0)
-    slot = slot - timedelta(minutes=slot.minute % 5)
+    slot = slot - timedelta(minutes=slot.minute % max(1, int(os.environ.get('SHADOW_INTERVAL_MIN', '5'))))
     _jsonl(HOME / "runs" / f"{today}.jsonl", {
         "market": market, "slot": slot.isoformat(), "start": started.isoformat(),
         "delay_s": round((started - slot).total_seconds(), 1),
