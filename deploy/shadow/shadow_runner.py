@@ -55,6 +55,10 @@ def main(market: str) -> int:
     os.environ.setdefault("GITHUB_TOKEN", "shadow-no-push")          # auth.get_github_token() only needs it to exist
     os.environ.setdefault("REPO_URL", "https://github.com/kothasanketh93-afk/options-alert-scanner.git")
     os.environ.setdefault("TZ", "Asia/Kolkata")
+    # The scanner's startup check insists on Telegram settings; the shadow does not use Telegram unless SHADOW_ALERTS=1 with real values.
+    for _k in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
+        if not os.environ.get(_k):
+            os.environ[_k] = "SHADOW_NO_TELEGRAM"
     os.chdir(REPO)
     started = datetime.now(IST)
     today = started.strftime("%Y-%m-%d")
@@ -126,7 +130,7 @@ def main(market: str) -> int:
             _log_only(text)
             tok = os.environ.get("TELEGRAM_BOT_TOKEN", "")
             chat = os.environ.get("SHADOW_TELEGRAM_CHAT_ID") or os.environ.get("TELEGRAM_CHAT_ID", "")
-            if not tok or not chat:
+            if not tok or not chat or "SHADOW_NO_TELEGRAM" in (tok, chat):
                 return {"shadow": True, "sent": False}
             try:
                 requests.post(f"https://api.telegram.org/bot{tok}/sendMessage", timeout=15,
