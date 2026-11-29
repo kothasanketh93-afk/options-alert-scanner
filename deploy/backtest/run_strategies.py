@@ -124,7 +124,9 @@ def main():
     from indicators import compute_atr, compute_ema
     from levels import dynamic_trade_levels
     from app.engines.fib_pivot import pivot_calc, close_confirmation as cc
-    from app.engines.orb_pivot import signals as orb
+    import importlib.util                       # load orb_pivot/signals.py by path: the package __init__ pulls in the broker stack (pyotp, credentials)
+    _sp = importlib.util.spec_from_file_location("orb_signals", ROOT / "scripts" / "app" / "engines" / "orb_pivot" / "signals.py")
+    orb = importlib.util.module_from_spec(_sp); _sp.loader.exec_module(orb)
     FIB = {"fib_pivot": {}, "fib_pivot_ema20": {"ema": 20}, "fib_pivot_5m": {"interval": 5}, "fib_pivot_retest": {"mode": "retest"},
            "fib_pivot_itm1": {"moneyness": "ITM1"}, "fib_pivot_4d": {"pivot_days": 4}}
     want = set(a.only.split(",")) if a.only else {"rfp", "fib_pivot", "orb15", "pivot_break", "pdhl_retest", "vwap_scalp"}
