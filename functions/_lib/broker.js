@@ -19,22 +19,6 @@ export const BROKERS = {
       },
     }),
   },
-  upstox: {
-    label: "Upstox",
-    secrets: ["UPSTOX_ACCESS_TOKEN"],
-    url: "https://api.upstox.com/v2/order/place",
-    needs: ["instrument_token"],
-    build: (o) => ({
-      method: "POST",
-      url: BROKERS.upstox.url,
-      headers: { Authorization: "Bearer <UPSTOX_ACCESS_TOKEN>", "Content-Type": "application/json", Accept: "application/json" },
-      body: {
-        quantity: o.qty, product: o.product === "INTRADAY" ? "I" : "D", validity: "DAY", price: o.price ?? 0, tag: "scanner",
-        instrument_token: o.token || "", order_type: o.orderType === "STOP_LOSS" ? "SL" : o.orderType, transaction_type: o.side,
-        disclosed_quantity: 0, trigger_price: o.trigger ?? 0, is_amo: false,
-      },
-    }),
-  },
   mstock: {
     label: "mStock (Type B)",
     secrets: ["MSTOCK_API_KEY", "MSTOCK_ACCESS_TOKEN"],

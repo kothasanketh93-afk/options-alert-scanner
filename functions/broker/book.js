@@ -1,4 +1,4 @@
-// GET /broker/book?broker=angelone|upstox|mstock|all : READ-ONLY orders, trades and positions. Secrets stay on the server.
+// GET /broker/book?broker=angelone|mstock|all : READ-ONLY orders, trades and positions. Secrets stay on the server.
 import { BROKERS, status, json } from "../_lib/broker.js";
 import { readBook } from "../_lib/book.js";
 export async function onRequestGet({ request, env }) {

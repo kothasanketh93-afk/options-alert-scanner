@@ -56,7 +56,6 @@ export async function cancel(brokerId, orderId, env, f = fetch) {
   if (!/^[A-Za-z0-9_\-]{3,40}$/.test(String(orderId || ""))) return { status: 400, body: { error: "orderId is invalid" } };
   const h = authHeaders(brokerId, env), base = BASE_URL(brokerId); let res;
   if (brokerId === "angelone") res = await send("POST", base + "/order/v1/cancelOrder", h, { variety: "NORMAL", orderid: orderId }, f);
-  else if (brokerId === "upstox") res = await send("DELETE", `${base}/order/cancel?order_id=${encodeURIComponent(orderId)}`, h, null, f);
   else res = await send("DELETE", `${base}/orders/regular/${encodeURIComponent(orderId)}`, h, null, f);
   log("cancel", brokerId, { symbol: orderId }, res);
   return { status: res.sent ? 200 : 502, body: res };
@@ -71,7 +70,6 @@ export async function modify(brokerId, orderId, rawOrder, ref, env, f = fetch) {
   if (!g.ok) return { status: 422, body: { error: "blocked by safety limits", reasons: g.reasons, sent: false } };
   const h = authHeaders(brokerId, env), base = BASE_URL(brokerId); let res;
   if (brokerId === "angelone") res = await send("POST", base + "/order/v1/modifyOrder", h, { variety: "NORMAL", orderid: orderId, ordertype: o.orderType === "STOP_LOSS" ? "STOPLOSS_LIMIT" : o.orderType, producttype: o.product === "INTRADAY" ? "INTRADAY" : "CARRYFORWARD", duration: "DAY", price: String(o.price), quantity: String(o.qty), tradingsymbol: o.symbol, symboltoken: o.token, exchange: o.exchange }, f);
-  else if (brokerId === "upstox") res = await send("PUT", base + "/order/modify", h, { order_id: orderId, quantity: o.qty, validity: "DAY", price: o.price, order_type: o.orderType === "STOP_LOSS" ? "SL" : o.orderType, disclosed_quantity: 0, trigger_price: o.trigger ?? 0 }, f);
   else res = await send("PUT", `${base}/orders/regular/${encodeURIComponent(orderId)}`, h, BROKERS.mstock.build(o).body, f);
   log("modify", brokerId, o, res);
   return { status: res.sent ? 200 : 502, body: res };

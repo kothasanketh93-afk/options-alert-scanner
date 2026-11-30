@@ -1,4 +1,4 @@
-// READ-ONLY broker book: orders, trades and positions from Angel One, Upstox and mStock, normalised to one shape.
+// READ-ONLY broker book: orders, trades and positions from Angel One and mStock, normalised to one shape.
 // Only GET requests to the brokers. No order is created, changed or cancelled anywhere in this file.
 // Broker field names come from their public docs; positions for mStock are the least certain, so every field is read defensively.
 const pick = (o, ...k) => { for (const x of k) if (o && o[x] != null && o[x] !== "") return o[x]; return null; };
@@ -42,11 +42,6 @@ const BASES = {
     base: "https://apiconnect.angelbroking.com/rest/secure/angelbroking",
     paths: { orders: "/order/v1/getOrderBook", trades: "/order/v1/getTradeBook", positions: "/order/v1/getPosition" },
     headers: (env) => ({ Authorization: `Bearer ${env.ANGEL_ACCESS_TOKEN}`, "X-PrivateKey": env.ANGEL_API_KEY, "X-UserType": "USER", "X-SourceID": "WEB", "X-ClientLocalIP": "127.0.0.1", "X-ClientPublicIP": "127.0.0.1", "X-MACAddress": "00:00:00:00:00:00", Accept: "application/json", "Content-Type": "application/json" }),
-  },
-  upstox: {
-    base: "https://api.upstox.com/v2",
-    paths: { orders: "/order/retrieve-all", trades: "/order/trades/get-trades-for-day", positions: "/portfolio/short-term-positions" },
-    headers: (env) => ({ Authorization: `Bearer ${env.UPSTOX_ACCESS_TOKEN}`, Accept: "application/json" }),
   },
   mstock: {
     base: "https://api.mstock.trade/openapi/typeb",
