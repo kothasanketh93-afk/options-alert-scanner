@@ -16,7 +16,7 @@ const list = (j) => (Array.isArray(j) ? j : Array.isArray(j && j.data) ? j.data 
 
 const mapOrder = (o) => ({
   id: String(pick(o, "orderid", "order_id", "norenordno") ?? ""), time: pick(o, "updatetime", "order_timestamp", "exchange_timestamp", "ordertime", "exchtime"),
-  symbol: pick(o, "tradingsymbol", "trading_symbol", "symbol", "tsym"), exchange: pick(o, "exchange", "exch"),
+  symbol: pick(o, "tradingsymbol", "trading_symbol", "symbol", "tsym"), exchange: pick(o, "exchange", "exch"), token: pick(o, "symboltoken", "instrument_token", "symbolToken"),
   side: side(pick(o, "transactiontype", "transaction_type", "trantype", "buysell")), qty: num(pick(o, "quantity", "qty", "orderqty")),
   filled: num(pick(o, "filledshares", "filled_quantity", "fillshares", "tradedqty")), price: num(pick(o, "price", "prc")),
   avg: num(pick(o, "averageprice", "average_price", "avgprc")), type: pick(o, "ordertype", "order_type", "prctyp"), product: pick(o, "producttype", "product", "prd"),
@@ -77,4 +77,6 @@ export async function readBook(id, env, f = fetch) {
     summary: { open_positions: positions.filter((x) => x.qty).length, pnl: positions.reduce((a, x) => a + (x.pnl || 0), 0) },
   };
 }
+export const authHeaders = (id, env) => BASES[id].headers(env);
+export const BASE_URL = (id) => BASES[id].base;
 export const __test = { mapOrder, mapPos, st };

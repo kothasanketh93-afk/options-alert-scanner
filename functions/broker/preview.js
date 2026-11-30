@@ -1,11 +1,18 @@
-// POST /broker/preview : shows the request that WOULD be sent to a broker. Sends nothing anywhere. Secrets are shown as <PLACEHOLDERS>.
+// POST /broker/preview : DRY RUN. Runs every safety check and shows the request that would be sent. Sends nothing to any broker order endpoint.
 import { BROKERS, validate, json } from "../_lib/broker.js";
-export async function onRequestPost({ request }) {
+import { check, limits } from "../_lib/trade.js";
+export async function onRequestPost({ request, env }) {
   let b; try { b = await request.json(); } catch { return json({ error: "invalid JSON" }, 400); }
   const br = BROKERS[b.broker];
   if (!br) return json({ error: "unknown broker" }, 400);
   const v = validate(b.order || {});
   if (v.error) return json({ error: v.error }, 400);
-  const missingIds = br.needs.filter(() => !v.order.token);
-  return json({ broker: b.broker, sent: false, warnings: [...(missingIds.length ? [`${br.needs[0]} is needed for a real order (instrument master lookup is not built yet)`] : []), "Verify field names against the broker's live docs before any live use"], request: br.build(v.order) });
+  const configured = br.secrets.every((k) => env[k]);
+  const warnings = [];
+  if (!v.order.token) warnings.push("instrument token is missing (required to send)");
+  let g = { ok: true, reasons: [] };
+  if (configured) g = await check(b.broker, v.order, env, Number(b.ref) || 0);
+  else warnings.push("broker keys are not set, so limits that read your broker book were not checked");
+  const L = limits(env);
+  return json({ broker: b.broker, sent: false, locked: !L.live, canSend: L.live && configured && g.ok && !!v.order.token, blocked: g.reasons, warnings, request: br.build(v.order) });
 }

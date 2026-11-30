@@ -1,5 +1,7 @@
-// GET /broker/status : which brokers have their secrets configured. Never returns a secret value. Live orders are always off here.
+// GET /broker/status : which brokers have secrets configured, and whether live orders are unlocked. Never returns a secret value.
 import { status, json } from "../_lib/broker.js";
+import { limits } from "../_lib/trade.js";
 export async function onRequestGet({ env }) {
-  return json({ liveOrders: false, note: "Paper foundation: no order is ever sent to a broker.", brokers: status(env) });
+  const L = limits(env);
+  return json({ liveOrders: L.live, limits: { maxQty: L.maxQty, maxOrders: L.maxOrders, lossRs: L.lossRs, devPct: L.devPct, allowMarket: L.allowMarket }, brokers: status(env) });
 }
