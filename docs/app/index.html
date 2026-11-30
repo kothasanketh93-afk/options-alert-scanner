@@ -17,6 +17,10 @@ h1{font-size:19px;margin:0;letter-spacing:.2px}h3{font-size:15px;margin:18px 0 8
 small,.mut{color:var(--mut)}.pos{color:var(--ok)}.neg{color:var(--bad)}.warnc{color:var(--warn)}
 .live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
 
+
+.bk-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.bk-sum>div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.bk-sum small{display:block;color:var(--mut);font-size:11px}.bk-sum b{font-size:17px}
+.bk-row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.bk-sub{font-size:12px;color:var(--mut);margin-top:2px}.bk-pill{font-size:10.5px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.bk-seg{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.bk-note{font-size:12px;color:var(--mut);margin:8px 0}.bk-err{font-size:12.5px;color:var(--bad);margin:6px 0}
 #srcbar[hidden]{display:none}#srcbar{display:flex;gap:6px;margin:8px 0 0}#srcbar button{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--mut);font:inherit;font-size:12.5px;font-weight:600;padding:7px 0;border-radius:10px}#srcbar button[aria-pressed=true]{color:var(--acc);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--panel))}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--bg2);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-right))}
 .tabs button{flex:1;background:none;border:0;color:var(--mut);font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:10px}
@@ -595,12 +599,12 @@ function drawMkBar(){const b=$('#mkbar');if(!b)return;
   b.innerHTML=`<button class="lab" data-mkv="NSE" aria-pressed="${m==='NSE'}">NSE<small>${sub.NSE} · ${st('NSE')}</small></button>
     <button class="tgl" data-mkv="${other}" role="switch" aria-checked="${m==='MCX'}" aria-label="${T('Switch between NSE and MCX','NSE మరియు MCX మధ్య మారండి')}"><i></i></button>
     <button class="lab" data-mkv="MCX" aria-pressed="${m==='MCX'}">MCX<small>${sub.MCX} · ${st('MCX')}</small></button>`;
-  if(m==='MCX'&&tab==='vm'){tab=(lastLive&&lastLive!=='vm')?lastLive:'today';try{localStorage.setItem('v',tab)}catch(er){}}
+  if(m==='MCX'&&(tab==='vm'||tab==='brk')){tab=(lastLive&&lastLive!=='vm'&&lastLive!=='brk')?lastLive:'today';try{localStorage.setItem('v',tab)}catch(er){}}
   let sb=$('#srcbar');if(!sb){sb=document.createElement('div');sb.id='srcbar';b.after(sb)}
   sb.hidden=m==='MCX';
-  sb.innerHTML=`<button data-src="live" aria-pressed="${tab!=='vm'}">${T('Live scanner','లైవ్ స్కానర్')}</button><button data-src="vm" aria-pressed="${tab==='vm'}">${T('Azure VM','అజూర్ VM')}</button>`;
+  sb.innerHTML=`<button data-src="live" aria-pressed="${tab!=='vm'&&tab!=='brk'}">${T('Live scanner','లైవ్ స్కానర్')}</button><button data-src="vm" aria-pressed="${tab==='vm'}">${T('Azure VM','అజూర్ VM')}</button><button data-src="brk" aria-pressed="${tab==='brk'}">${T('Broker','బ్రోకర్')}</button>`;
   document.documentElement.dataset.mkt=m;document.title=m+' · Options Scanner'}
-document.addEventListener('click',e=>{const x=e.target.closest('[data-src]');if(!x)return;if(x.dataset.src==='vm'){if(tab!=='vm')lastLive=tab;tab='vm'}else{tab=(lastLive&&lastLive!=='vm')?lastLive:'today'}try{localStorage.setItem('v',tab)}catch(er){}scrollTo(0,0);render()});
+document.addEventListener('click',e=>{const x=e.target.closest('[data-src]');if(!x)return;if(x.dataset.src==='vm'||x.dataset.src==='brk'){if(tab!=='vm'&&tab!=='brk')lastLive=tab;tab=x.dataset.src}else{tab=(lastLive&&lastLive!=='vm'&&lastLive!=='brk')?lastLive:'today'}try{localStorage.setItem('v',tab)}catch(er){}scrollTo(0,0);render()});
 document.addEventListener('click',e=>{const m=e.target.closest('[data-mkv]');if(m){ui.mkt=m.dataset.mkv;ui.sym='ALL';ui.strat='all';ui.ctlOpen=false;CFG.mkt=ui.mkt;saveCfg();try{history.replaceState(null,'','#'+ui.mkt.toLowerCase())}catch(x){}render()}});
 
 const PK={};
@@ -892,7 +896,37 @@ async function brokerCard(){const el=$('#brk');if(!el)return;
 document.addEventListener('click',async e=>{if(!e.target.closest('[data-bkprev]'))return;const out=$('#bk_out');out.textContent='…';
   try{const r=await fetch('/broker/preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({broker:$('#bk_b').value,order:{symbol:$('#bk_s').value,exchange:'NFO',side:$('#bk_d').value,qty:$('#bk_q').value,orderType:'LIMIT',product:'INTRADAY',price:$('#bk_p').value}})});
     out.textContent=JSON.stringify(await r.json(),null,1)}catch(x){out.textContent=String(x.message||x)}});
-const VIEWS={settings:settingsView,today:todayView,days:daysView,strat:stratView,insight:insightView,vm:vmView};
+
+/* ---------- Broker tab: READ-ONLY positions, orders and trades from connected brokers (no order is placed from here) ---------- */
+let brkSel='all',brkTimer=null;
+async function brkView(){
+  let j=null,err='';
+  try{const r=await fetch('/broker/book?broker='+encodeURIComponent(brkSel),{cache:'no-store'});if(r.ok)j=await r.json();else{const e=await r.json().catch(()=>({}));err=e.error||('HTTP '+r.status)}}catch(e){err=String(e.message||e)}
+  const sts=await fetch('/broker/status',{cache:'no-store'}).then(r=>r.json()).catch(()=>null),all=sts?sts.brokers:[];
+  const seg=`<div class="bk-seg"><button class="chip" data-bks="all" aria-pressed="${brkSel==='all'}">${T('All','అన్నీ')}</button>${all.map(b=>`<button class="chip" data-bks="${b.id}" aria-pressed="${brkSel===b.id}" ${b.configured?'':'style="opacity:.5"'}>${esc(b.label.split(' ')[0])}</button>`).join('')}<button class="chip" data-bkr="1" style="margin-left:auto">↻ ${T('Refresh','రిఫ్రెష్')}</button></div>`;
+  if(!j||!j.brokers||!j.brokers.length){
+    view.innerHTML=seg+`<div class="card" style="padding:14px"><h3 style="margin:0 0 6px">${T('Broker','బ్రోకర్')}</h3><p class="mut" style="margin:0">${err?esc(err):T('No broker is connected yet.','ఏ బ్రోకరూ ఇంకా కనెక్ట్ కాలేదు.')}</p>
+    <ol class="mut" style="font-size:12.5px;margin:10px 0 0;padding-left:18px"><li>${T('In Cloudflare Pages, add the broker secrets yourself (never share them in chat).','Cloudflare Pages లో బ్రోకర్ secrets మీరే పెట్టండి (చాట్‌లో ఎవరికీ ఇవ్వవద్దు).')}</li><li>${T('Angel One: ANGEL_API_KEY, ANGEL_ACCESS_TOKEN · Upstox: UPSTOX_ACCESS_TOKEN · mStock: MSTOCK_API_KEY, MSTOCK_ACCESS_TOKEN','Angel One: ANGEL_API_KEY, ANGEL_ACCESS_TOKEN · Upstox: UPSTOX_ACCESS_TOKEN · mStock: MSTOCK_API_KEY, MSTOCK_ACCESS_TOKEN')}</li><li>${T('Access tokens expire daily; renew the token each morning.','యాక్సెస్ టోకెన్లు రోజూ ముగుస్తాయి; ప్రతి ఉదయం టోకెన్ రెన్యూ చేయండి.')}</li></ol></div>
+    <p class="bk-note">${T('Read-only: this tab only shows your broker account. It cannot place, change or cancel orders.','చదవడం మాత్రమే: ఈ ట్యాబ్ మీ బ్రోకర్ ఖాతాను చూపిస్తుంది. ఆర్డర్లు పెట్టలేదు, మార్చలేదు, రద్దు చేయలేదు.')}</p>`;return}
+  const B=j.brokers,lab=id=>(all.find(b=>b.id===id)||{label:id}).label.split(' ')[0];
+  const pos=B.flatMap(b=>b.positions.map(p=>({...p,br:b.broker}))),ord=B.flatMap(b=>b.orders.map(o=>({...o,br:b.broker}))),errs=B.flatMap(b=>b.errors.map(e=>lab(b.broker)+' · '+e));
+  const openP=pos.filter(p=>p.qty),shut=pos.filter(p=>!p.qty),tot=pos.reduce((a,p)=>a+(p.pnl||0),0),nOpen=ord.filter(o=>o.status==='OPEN').length;
+  const hh=x=>{if(!x)return'';const m=String(x).match(/(\d{1,2}):(\d{2})/);return m?m[1].padStart(2,'0')+':'+m[2]:''};
+  const age=j.updated?Math.max(0,Math.round((Date.now()-Date.parse(j.updated))/60000)):null;
+  const posCard=p=>`<div class="card" style="padding:10px 12px;margin:6px 0"><div class="bk-row"><b>${esc(p.symbol||'—')}</b><b class="${cl(p.pnl)}">${p.pnl==null?'—':rs(p.pnl)}</b></div>
+    <div class="bk-sub">${p.qty>0?T('Long','లాంగ్'):p.qty<0?T('Short','షార్ట్'):T('Closed','క్లోజ్')} ${Math.abs(p.qty)} · ${T('Avg','సగటు')} ${p.avg??'—'} · LTP ${p.ltp??'—'} ${brkSel==='all'?`<span class="bk-pill">${esc(lab(p.br))}</span>`:''} ${p.product?`<span class="bk-pill">${esc(p.product)}</span>`:''}</div></div>`;
+  const stc=s=>s==='COMPLETE'?'pos':s==='REJECTED'||s==='CANCELLED'?'neg':'mut';
+  const ordCard=o=>`<div class="card" style="padding:10px 12px;margin:6px 0"><div class="bk-row"><b>${esc(o.symbol||'—')} <span class="${o.side==='BUY'?'pos':'neg'}" style="font-size:12px">${esc(o.side)}</span></b><span class="${stc(o.status)}" style="font-size:12.5px;font-weight:600">${esc(o.status)}</span></div>
+    <div class="bk-sub">${o.qty??'—'} ${T('qty','పరిమాణం')} · ${esc(o.type||'')} ${o.price?'@ '+o.price:''}${o.avg?' · '+T('filled at','ఫిల్ ధర')+' '+o.avg:''} · ${hh(o.time)} ${brkSel==='all'?`<span class="bk-pill">${esc(lab(o.br))}</span>`:''}</div>${o.text&&o.status==='REJECTED'?`<div class="bk-err" style="margin:4px 0 0">${esc(o.text)}</div>`:''}</div>`;
+  view.innerHTML=seg+`<div class="bk-sum"><div><small>${T('Day P&L','రోజు P&L')}</small><b class="${cl(tot)}">${rs(tot)}</b></div><div><small>${T('Open positions','ఓపెన్ పొజిషన్లు')}</small><b>${openP.length}</b></div><div><small>${T('Open orders','ఓపెన్ ఆర్డర్లు')}</small><b>${nOpen}</b></div></div>`
+  +(errs.length?errs.map(e=>`<div class="bk-err">${esc(e)}</div>`).join(''):'')
+  +`<h3>${T('Positions','పొజిషన్లు')} (${openP.length})</h3>`+(openP.length?openP.map(posCard).join(''):`<p class="mut">${T('No open positions.','ఓపెన్ పొజిషన్లు లేవు.')}</p>`)
+  +(shut.length?`<h3 style="margin-top:14px">${T('Closed today','నేడు క్లోజ్ అయినవి')} (${shut.length})</h3>`+shut.map(posCard).join(''):'')
+  +`<h3 style="margin-top:14px">${T('Orders','ఆర్డర్లు')} (${ord.length})</h3>`+(ord.length?ord.map(ordCard).join(''):`<p class="mut">${T('No orders today.','నేడు ఆర్డర్లు లేవు.')}</p>`)
+  +`<p class="bk-note">${T('Read-only view of your broker account'+(age!=null?' · updated '+age+' min ago':'')+'. It cannot place, change or cancel orders.','మీ బ్రోకర్ ఖాతా చూపు మాత్రమే'+(age!=null?' · '+age+' నిమిషాల క్రితం అప్‌డేట్':'')+'. ఆర్డర్లు పెట్టలేదు, మార్చలేదు, రద్దు చేయలేదు.')}</p>`;
+  clearTimeout(brkTimer);brkTimer=setTimeout(()=>{if(tab==='brk')render()},30000)}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-bks]');if(a){brkSel=a.dataset.bks;render();return}if(e.target.closest('[data-bkr]'))render()});
+const VIEWS={settings:settingsView,today:todayView,days:daysView,strat:stratView,insight:insightView,vm:vmView,brk:brkView};
 async function render(){const sy=window.scrollY;saveUi();stale=false;drawMkBar();document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==tab));
   try{await VIEWS[tab]();if(tab==='settings')brokerCard();{const st=$('#stamp');if(st)st.textContent=stale?T('offline · showing saved data','ఆఫ్‌లైన్ · సేవ్ చేసిన డేటా'):''}foldFilters();applyLang();if(sy>0&&Math.abs(window.scrollY-sy)>2)window.scrollTo(0,sy)}catch(e){view.innerHTML='<div class="empty err">'+T('Could not load data: ','డేటా లోడ్ కాలేదు: ')+esc(e.message)+'</div>'}}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.v;try{localStorage.setItem('v',tab)}catch(e){}scrollTo(0,0);render()});
