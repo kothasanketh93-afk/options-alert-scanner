@@ -54,6 +54,7 @@ small,.mut{color:var(--mut)}.pos{color:var(--ok)}.neg{color:var(--bad)}.warnc{co
 .bk-val{font-size:13px;margin:12px 0 0;padding:10px 12px;border-radius:11px;background:var(--bg2);font-variant-numeric:tabular-nums}
 .bk-chk{font-size:13px;margin:8px 0}.bk-chk .bad{color:var(--bad)}.bk-chk .good{color:var(--ok);font-weight:600}.bk-chk div{margin:3px 0}.bk-res{font-size:12.5px;margin:8px 0;white-space:pre-wrap;word-break:break-word}.bk-res.bad{color:var(--bad)}.bk-res.ok{color:var(--ok)}
 .bk-chip{font:inherit;font-size:12px;margin:3px 4px 0 0;padding:5px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel2);color:var(--fg)}
+.bk-tk{background:var(--bg2);border-radius:14px;padding:12px;margin:4px 0 6px}.bk-lv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}.bk-lv>div{text-align:center;background:var(--panel);border-radius:10px;padding:6px 2px}.bk-lv small{display:block;font-size:10px;color:var(--mut)}.bk-lv b{font-size:13.5px}
 #srcbar[hidden]{display:none}#srcbar{display:flex;gap:6px;margin:8px 0 0}#srcbar button{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--mut);font:inherit;font-size:12.5px;font-weight:600;padding:7px 0;border-radius:10px}#srcbar button[aria-pressed=true]{color:var(--acc);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--panel))}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--bg2);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-right))}
 .tabs button{flex:1;background:none;border:0;color:var(--mut);font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:10px}
@@ -705,7 +706,7 @@ function tmFrom(t){const e=t.e;const fin=/^(T2_HIT|SL_HIT|T1_THEN_SL|T1_HIT_THEN
   return t}
 function adaptLedger(r){return tmFrom({kind:'L',id:r.id,sym:r.sym,strike:r.strike,dir:r.dir,mkt:r.mkt,strat:r.strat,date:r.date,status:r.status,e:r.entry,sl:r.sl,t1:r.t1p,t2:r.t2,lot:r.lot,pnl:r.inr,pct:r.pct,real:r.real,alertT:r.hh,entT:(r.entT||'').slice(11,16),t1Hit:r.t1,exitT:(r.exitT||'').slice(11,16),hold:r.hold,mfe:r.mfe,mae:r.mae,spread:r.spread,spot:r.spot,score:r.score,grade:r.grade,delay:r.delay})}
 function adaptToday(t){const e=num(t.tracked_entry_price)??num(t.alert_premium),st=t._s,fin=/^(T2_HIT|SL_HIT|T1_THEN_SL|T1_HIT_THEN_EOD|EOD_CLOSED)$/.test(st),last=num(t.last_price);
-  const m={kind:'T',ner:t.not_entered_reason,id:t.trade_id,sym:t.symbol,strike:t.strike,dir:t.direction,mkt:t._src,strat:t.strategy,date:(t.alert_time||'').slice(0,10),status:st,e,sl:num(t.stop_loss),t1:num(t.target_1),t2:num(t.target_2),lot:t._lot,pnl:t._est,pct:e&&t._est!=null&&t._lot?t._est/(e*t._lot)*100:null,alertT:hhmm(t.alert_time),entT:t.actual_entry_time?hhmm(t.actual_entry_time):'',t1Hit:!!t.t1_hit_time||/T1/.test(st),t1T:t.t1_hit_time?hhmm(t.t1_hit_time):'',exitT:(t.t2_hit_time||t.sl_hit_time)?hhmm(t.t2_hit_time||t.sl_hit_time):'',mfe:num(t.max_favorable_pct),mae:num(t.max_adverse_pct),spread:num(t.spread_pct),spot:num(t.spot_price),now:fin?null:last,ghost:t.ghost_view&&t.ghost_view.result,planned:t.alert_premium,alertAge:ageMin(t.alert_time)};
+  const m={kind:'T',ner:t.not_entered_reason,id:t.trade_id,sym:t.symbol,strike:t.strike,dir:t.direction,mkt:t._src,strat:t.strategy,date:(t.alert_time||'').slice(0,10),status:st,e,sl:num(t.stop_loss),t1:num(t.target_1),t2:num(t.target_2),lot:t._lot,pnl:t._est,pct:e&&t._est!=null&&t._lot?t._est/(e*t._lot)*100:null,alertT:hhmm(t.alert_time),entT:t.actual_entry_time?hhmm(t.actual_entry_time):'',t1Hit:!!t.t1_hit_time||/T1/.test(st),t1T:t.t1_hit_time?hhmm(t.t1_hit_time):'',exitT:(t.t2_hit_time||t.sl_hit_time)?hhmm(t.t2_hit_time||t.sl_hit_time):'',mfe:num(t.max_favorable_pct),mae:num(t.max_adverse_pct),spread:num(t.spread_pct),spot:num(t.spot_price),now:fin?null:last,ghost:t.ghost_view&&t.ghost_view.result,planned:t.alert_premium,alertAge:ageMin(t.alert_time),exp:t.expiry,prem:num(t.alert_premium)};
   m.exitPx=fin?(st==='T2_HIT'?m.t2:/SL_HIT|T1_THEN_SL/.test(st)?m.sl:(num(t.eod_last_price)??last)):null;m.fin=fin;return m}
 function ladder(m){const v=[m.sl,m.e,m.t1,m.t2,m.exitPx,m.now].filter(x=>x!=null);if(m.e==null||m.sl==null||v.length<3)return'';
   const lo=Math.min(...v),hi=Math.max(...v),sp=(hi-lo)||1,P=x=>((x-lo)/sp*100).toFixed(1);
@@ -737,11 +738,11 @@ function openTrade(m){if(!m)return;const old=$('#tsheet');if(old)old.remove();TS
   <h4>${T('Numbers','లెక్కలు')}</h4><div class="tkv">${kv(T('Capital (1 lot)','మూలధనం (1 లాట్)'),cap!=null?'₹'+f0(cap):'—')}${kv(T('Risk','రిస్క్'),risk!=null?'₹'+f0(risk):'—','neg')}${kv(T('Max reward','గరిష్ట లాభం'),rew!=null?'₹'+f0(rew):'—','pos')}${kv(T('Reward : risk','లాభం : రిస్క్'),rr?rr.toFixed(1)+' : 1':'—')}${kv(T('Best move','బెస్ట్ మూవ్'),m.mfe!=null?pct(m.mfe):'—','pos')}${kv(T('Worst move','వరస్ట్ మూవ్'),m.mae!=null?pct(m.mae):'—','neg')}${kv(T('Spread','స్ప్రెడ్'),m.spread!=null?m.spread+'%':'—')}${m.real!=null?kv(T('Realistic P&L','వాస్తవిక P&L'),rs(m.real),cl(m.real)):kv(T('Lot size','లాట్ సైజ్'),m.lot??'—')}</div>
   ${m.ghost?`<p class="tnote">${T('Direction check','దిశ పరీక్ష')}: <b>${{T1_FIRST:T('right','సరైనది'),SL_FIRST:T('wrong','తప్పు'),BOTH:T('unclear','స్పష్టంగా లేదు'),NEITHER:T('no move','కదలిక లేదు')}[m.ghost]||''}</b></p>`:''}
   <p class="tnote">${T('Paper (shadow) trade for education. P&L is simulated, 1 lot.','పేపర్ (షాడో) ట్రేడ్, విద్య కోసం. P&L సిమ్యులేషన్, 1 లాట్.')}</p></div>
-  <div class="tft"><button class="btn2" data-tstrat>${T('Strategy trades','స్ట్రాటజీ ట్రేడ్లు')}</button><button class="btn2 pri" data-tclose>${T('Done','పూర్తి')}</button></div></div>`;
+  <div class="tft"><button class="btn2" data-tstrat>${T('Strategy trades','స్ట్రాటజీ ట్రేడ్లు')}</button>${!m.fin&&m.kind==='T'&&m.exp&&m.mkt!=='MCX'?`<button class="btn2" data-tord>${T('Place order','ఆర్డర్')}</button>`:''}<button class="btn2 pri" data-tclose>${T('Done','పూర్తి')}</button></div></div>`;
   document.body.appendChild(el);document.body.classList.add('noscroll');try{history.pushState({ts:1},'')}catch(e){}trText(el);
   requestAnimationFrame(()=>el.classList.add('in'))}
 document.addEventListener('click',e=>{
-  if(e.target.closest('#tsheet')){if(e.target.closest('[data-tclose]')){closeTrade();return}if(e.target.closest('[data-tstrat]')&&TS){const k=TS.strat;closeTrade();ui.strat=k;ui.per='all';ui.sym='ALL';tab='strat';try{localStorage.setItem('v',tab)}catch(x){}scrollTo(0,0);render()}return}
+  if(e.target.closest('#tsheet')){if(e.target.closest('[data-tclose]')){closeTrade();return}if(e.target.closest('[data-tord]')&&TS){const m=TS;closeTrade();bkTicket(m);return}if(e.target.closest('[data-tstrat]')&&TS){const k=TS.strat;closeTrade();ui.strat=k;ui.per='all';ui.sym='ALL';tab='strat';try{localStorage.setItem('v',tab)}catch(x){}scrollTo(0,0);render()}return}
   const sm=e.target.closest('summary[data-ti]');if(sm){e.preventDefault();const t=(window._tt||[])[+sm.dataset.ti];if(t)openTrade(adaptToday(t));return}
   const r=e.target.closest('[data-tid]');if(r){const id=r.dataset.tid;const row=(cache.t||[]).find(x=>x.id===id);if(row)openTrade(adaptLedger(row))}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#tsheet'))closeTrade();if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-tid]')){e.preventDefault();e.target.click()}});
@@ -961,8 +962,7 @@ async function brkView(){
   view.innerHTML=seg
   +`<div class="bk-hero"><div class="bk-lbl">${T('Day P&L','రోజు P&L')}${multi?' · '+T('all brokers','అన్ని బ్రోకర్లు'):''}</div><div class="bk-big ${cl(tot)}">${bkSgn(tot)}</div>
     <div class="bk-trio"><div><small>${T('Open','ఓపెన్')}</small><b>${openP.length}</b></div><div><small>${T('Winning','లాభంలో')}</small><b class="pos">${up}</b></div><div><small>${T('Losing','నష్టంలో')}</small><b class="neg">${dn}</b></div><div><small>${T('Pending orders','పెండింగ్')}</small><b>${nOpen}</b></div></div></div>`
-  +`<button class="bk-cta" data-bknew="1">＋ ${T('New order','కొత్త ఆర్డర్')}</button>`
-  +(errs.length?errs.map(e=>`<div class="bk-err">⚠ ${esc(e)}</div>`).join(''):'')
+    +(errs.length?errs.map(e=>`<div class="bk-err">⚠ ${esc(e)}</div>`).join(''):'')
   +`<div class="bk-h"><h3>${T('Positions','పొజిషన్లు')}</h3><span>${openP.length}</span></div>`+(openP.length?openP.map(posCard).join(''):`<div class="bk-none">${T('No open positions','ఓపెన్ పొజిషన్లు లేవు')}</div>`)
   +(shut.length?`<div class="bk-h"><h3>${T('Closed today','నేడు క్లోజ్')}</h3><span>${shut.length}</span></div>`+shut.map(posCard).join(''):'')
   +`<div class="bk-h"><h3>${T('Orders','ఆర్డర్లు')}</h3><span>${ord.length}</span></div>`+(ord.length?ord.map(ordCard).join(''):`<div class="bk-none">${T('No orders today','నేడు ఆర్డర్లు లేవు')}</div>`)
@@ -976,39 +976,47 @@ async function bkPost(path,body){
     return{ok:true,j:{sent:true,orderId:'DEMO'+Math.floor(Math.random()*9000+1000)}}}
   const r=await fetch('/broker/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j}}
 let bkCanSend=false;
-function bkSheet(pre){const sts=brkSt;if(!sts)return;const ready=sts.brokers.filter(b=>b.configured);let sh=$('#sheet');if(sh)sh.remove();sh=document.createElement('div');sh.id='sheet';
-  pre=pre||{};const v=(k,d)=>esc(pre[k]??d??'');bkCanSend=false;
-  sh.innerHTML=`<div class="sh-bd" data-bkx="1"></div><div class="sh"><div class="bk-form"><div class="bk-sh-h"><b>${T('New order','కొత్త ఆర్డర్')}</b><button class="bk-x" data-bkx="1" aria-label="${T('Close','మూసివేయి')}">✕</button></div>
+let bkM=null;
+const bkMon=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+function bkContract(m,brokerId){const d=String(m.exp||'').split('-');if(d.length<3)return'';const k=String(m.strike).replace(/\.0$/,''),mi=+d[1]-1;
+  return brokerId==='mstock'?`${m.sym}-${d[2]}${bkMon[mi][0]+bkMon[mi].slice(1).toLowerCase()}${d[0]}-${k}-${m.dir}`:`${m.sym}${d[2]}${bkMon[mi]}${d[0].slice(2)}${k}${m.dir}`}
+async function bkTicket(m){
+  if(!brkSt){brkSt=brkDemo()?DEMO_ST:await fetch('/broker/status',{cache:'no-store'}).then(r=>r.json()).catch(()=>null)}
+  const sts=brkSt;if(!sts)return;bkM=m;const ready=sts.brokers.filter(b=>b.configured),first=(ready[0]||sts.brokers[0]),lot=LOTS[m.sym]||1,prem=m.prem??m.e;
+  let sh=$('#sheet');if(sh)sh.remove();sh=document.createElement('div');sh.id='sheet';
+  sh.innerHTML=`<div class="sh-bd" data-bkx="1"></div><div class="sh"><div class="bk-form"><div class="bk-sh-h"><b>${T('Place order','ఆర్డర్ పెట్టు')}</b><button class="bk-x" data-bkx="1" aria-label="${T('Close','మూసివేయి')}">✕</button></div>
+  <div class="bk-tk"><div class="bk-nm">${esc(m.sym)} <span class="bk-k">${esc(String(m.strike).replace(/\.0$/,''))} ${esc(m.dir)}</span></div><div class="bk-mt"><span class="bk-pill long">BUY</span><span class="bk-pill">${esc(m.exp||'')}</span><span class="bk-pill">${esc(nm(m.strat))}</span></div>
+   <div class="bk-lv"><div><small>${T('Alert price','అలర్ట్ ధర')}</small><b>${prem??'—'}</b></div><div><small>${T('Stop-loss','స్టాప్‌లాస్')}</small><b class="neg">${m.sl??'—'}</b></div><div><small>T1</small><b class="pos">${m.t1??'—'}</b></div><div><small>T2</small><b class="pos">${m.t2??'—'}</b></div></div></div>
   ${ready.length?'':`<div class="bk-err">${T('Connect a broker first (add its secrets).','ముందుగా బ్రోకర్ కనెక్ట్ చేయండి (secrets పెట్టండి).')}</div>`}
-  <div class="bk-side"><button data-bkside="BUY" aria-pressed="true" class="buy">${T('BUY','కొనుగోలు')}</button><button data-bkside="SELL" aria-pressed="false" class="sell">${T('SELL','అమ్మకం')}</button></div><input type="hidden" id="bf_d" value="BUY">
-  <div class="bk-g2"><div><label>${T('Broker','బ్రోకర్')}</label><select id="bf_b">${sts.brokers.map(b=>`<option value="${b.id}" ${b.configured?'':'disabled'}>${esc(b.label.replace(' SmartAPI','').replace(' (Type B)',''))}</option>`).join('')}</select></div><div><label>${T('Exchange','ఎక్స్ఛేంజ్')}</label><select id="bf_e"><option>NFO</option><option>NSE</option><option>BSE</option><option>BFO</option></select></div></div>
-  <label>${T('Contract (as your broker names it)','కాంట్రాక్ట్ (బ్రోకర్ పేరు ప్రకారం)')}</label><input id="bf_s" value="${v('symbol')}" autocapitalize="characters" placeholder="NIFTY02DEC2625800CE">
-  <div class="bk-tok"><input id="bf_t" value="${v('token')}" placeholder="${T('instrument token','instrument token')}" inputmode="numeric"><button data-bkres="1">${T('Find token','టోకెన్ వెతుకు')}</button></div><div id="bf_r" class="bk-res"></div>
-  <label>${T('Quantity (units)','పరిమాణం (యూనిట్లు)')} <span id="bf_lot" class="bk-hint"></span></label><div class="bk-step"><button data-bkq="-1">−</button><input id="bf_q" type="number" min="1" inputmode="numeric" value="${v('qty')}"><button data-bkq="1">＋</button></div>
-  <div class="bk-g2"><div><label>${T('Order type','రకం')}</label><select id="bf_o"><option>LIMIT</option><option>STOP_LOSS</option></select></div><div><label>${T('Product','ప్రొడక్ట్')}</label><select id="bf_pr"><option>INTRADAY</option><option>CARRYFORWARD</option><option>DELIVERY</option></select></div></div>
-  <div class="bk-g2"><div><label>${T('Limit price','లిమిట్ ధర')}</label><input id="bf_p" type="number" min="0" step="0.05" inputmode="decimal" value="${v('price')}"></div><div><label>${T('Trigger (SL only)','ట్రిగ్గర్ (SL)')}</label><input id="bf_g" type="number" min="0" step="0.05" inputmode="decimal"></div></div>
-  <label>${T('Reference price (scanner entry; blocks far-off prices)','రిఫరెన్స్ ధర (స్కానర్ ఎంట్రీ; దూరంగా ఉన్న ధరలు ఆపుతుంది)')}</label><input id="bf_f" type="number" min="0" step="0.05" inputmode="decimal" value="${v('ref')}">
-  <div class="bk-val" id="bf_v">${T('Order value','ఆర్డర్ విలువ')}: —</div>
+  <input type="hidden" id="bf_d" value="BUY"><input type="hidden" id="bf_e" value="${['SENSEX','BANKEX'].includes(m.sym)?'BFO':'NFO'}"><input type="hidden" id="bf_o" value="LIMIT"><input type="hidden" id="bf_pr" value="INTRADAY"><input type="hidden" id="bf_g" value=""><input type="hidden" id="bf_f" value="${prem??''}"><input type="hidden" id="bf_s" value=""><input type="hidden" id="bf_t" value="">
+  <label>${T('Broker','బ్రోకర్')}</label><select id="bf_b">${sts.brokers.map(b=>`<option value="${b.id}" ${b.configured?'':'disabled'} ${b.id===first.id?'selected':''}>${esc(b.label.replace(' SmartAPI','').replace(' (Type B)',''))}</option>`).join('')}</select>
+  <label>${T('Lots','లాట్లు')} <span class="bk-hint">1 lot = ${lot}${sts.limits&&sts.limits.maxQty?' · max '+sts.limits.maxQty:''}</span></label><div class="bk-step"><button data-bklot="-1">−</button><input id="bf_l" type="number" min="1" inputmode="numeric" value="1"><button data-bklot="1">＋</button></div><input type="hidden" id="bf_q" value="${lot}">
+  <label>${T('Limit price','లిమిట్ ధర')}${m.now!=null?` <span class="bk-hint">${T('last','చివరి')} ${m.now}</span>`:''}</label><input id="bf_p" type="number" min="0" step="0.05" inputmode="decimal" value="${prem??''}">
+  <div class="bk-val" id="bf_v">—</div><div id="bf_c0" class="bk-res"></div><div id="bf_r" class="bk-res"></div>
   <button class="bk-cta alt" data-bkchk="1">${T('Check (sends nothing)','తనిఖీ (ఏదీ పంపదు)')}</button><div id="bf_c" class="bk-chk"></div>
-  <label>${T('Type SEND to confirm','నిర్ధారించడానికి SEND టైప్ చేయండి')}</label><input id="bf_k" autocapitalize="characters" autocomplete="off" placeholder="SEND"><button class="bk-cta go" id="bf_go" data-bkgo="1" disabled>${T('Send BUY order','BUY ఆర్డర్ పంపు')}</button><div id="bf_x" class="bk-res"></div></div></div>`;
-  document.body.appendChild(sh);bkCalc()}
-const bkOrder=()=>({symbol:$('#bf_s').value,exchange:$('#bf_e').value,side:$('#bf_d').value,qty:$('#bf_q').value,orderType:$('#bf_o').value,product:$('#bf_pr').value,price:$('#bf_p').value,trigger:$('#bf_g').value||null,token:$('#bf_t').value.trim()});
-function bkCalc(){const q=+$('#bf_q').value||0,p=+$('#bf_p').value||0,u=bkParse($('#bf_s').value).u,lot=LOTS[u],mx=brkSt&&brkSt.limits?brkSt.limits.maxQty:0;
-  const h=$('#bf_lot');if(h)h.textContent=(lot?'1 lot = '+lot:'')+(mx?(lot?' · ':'')+'max '+mx:'');
-  const v=$('#bf_v');if(v)v.textContent=T('Order value','ఆర్డర్ విలువ')+': '+(q&&p?'≈ '+bkInr(q*p)+(lot?' · '+(q/lot).toFixed(q%lot?2:0)+' '+T('lot(s)','లాట్(లు)'):''):'—')}
+  <label>${T('Type SEND to confirm','నిర్ధారించడానికి SEND టైప్ చేయండి')}</label><input id="bf_k" autocapitalize="characters" autocomplete="off" placeholder="SEND"><button class="bk-cta go" id="bf_go" data-bkgo="1" disabled>${T('Send BUY order','BUY ఆర్డర్ పంపు')}</button><div id="bf_x" class="bk-res"></div>
+  <p class="bk-foot" style="margin:10px 0 0">${T('Only the entry is placed. Set your stop-loss and targets after it fills.','ఎంట్రీ మాత్రమే పెట్టబడుతుంది. ఫిల్ అయ్యాక స్టాప్‌లాస్, టార్గెట్లు మీరు పెట్టాలి.')}</p></div></div>`;
+  document.body.appendChild(sh);bkCalc();bkAutoResolve()}
+async function bkAutoResolve(){const b=$('#bf_b'),m=bkM;if(!b||!m)return;const id=b.value,c=bkContract(m,id),out=$('#bf_r');$('#bf_s').value=c;$('#bf_t').value='';bkCanSend=false;bkUpd();
+  if(!c){out.className='bk-res bad';out.textContent=T('Expiry missing on this alert; cannot build the contract.','ఈ అలర్ట్‌లో ఎక్స్‌పైరీ లేదు; కాంట్రాక్ట్ తయారు కాలేదు.');return}
+  if(id!=='angelone'){out.className='bk-res';out.innerHTML=`${esc(c)}<br><input id="bf_tm" placeholder="${T('paste instrument token','instrument token పేస్ట్ చేయండి')}" inputmode="numeric" style="margin-top:6px">`;return}
+  out.className='bk-res';out.textContent=c+' · '+T('finding token…','టోకెన్ వెతుకుతోంది…');
+  const r=await bkPost('resolve',{broker:id,exchange:$('#bf_e').value,text:c});
+  if(!r.ok){out.className='bk-res bad';out.textContent=c+' · '+(r.j.error||'error');return}
+  const rows=r.j.results||[],hit=rows.find(x=>x.symbol===c)||(brkDemo()?rows[0]:null);
+  if(hit){$('#bf_s').value=hit.symbol;$('#bf_t').value=hit.token;out.className='bk-res ok';out.textContent='✓ '+hit.symbol}
+  else{out.className='bk-res bad';out.textContent=c+' · '+T('no exact match at the broker','బ్రోకర్ దగ్గర ఖచ్చితమైన మ్యాచ్ లేదు')}}
+const bkOrder=()=>({symbol:$('#bf_s').value,exchange:$('#bf_e').value,side:$('#bf_d').value,qty:$('#bf_q').value,orderType:$('#bf_o').value,product:$('#bf_pr').value,price:$('#bf_p').value,trigger:$('#bf_g').value||null,token:(($('#bf_tm')&&$('#bf_tm').value)||$('#bf_t').value).trim()});
+function bkCalc(){const m=bkM;if(!m)return;const lot=LOTS[m.sym]||1,l=Math.max(1,parseInt($('#bf_l').value)||1),q=l*lot,p=+$('#bf_p').value||0;$('#bf_q').value=q;
+  const v=$('#bf_v');if(v)v.innerHTML=T('Qty','పరిమాణం')+' <b>'+q+'</b> · '+T('Value','విలువ')+' <b>'+(p?'≈ '+bkInr(q*p):'—')+'</b>'+(m.sl&&p?' · '+T('Risk to SL','SL వరకు రిస్క్')+' <b class="neg">'+bkInr((p-m.sl)*q)+'</b>':'')}
 const bkUpd=()=>{const g=$('#bf_go'),k=$('#bf_k');if(g&&k)g.disabled=!(bkCanSend&&k.value.trim().toUpperCase()==='SEND')};
 document.addEventListener('click',async e=>{
   const t=e.target;
   const dm=t.closest('[data-bkdemo]');if(dm){try{localStorage.setItem('brkDemo',dm.dataset.bkdemo)}catch(x){}if(dm.dataset.bkdemo==='1'){tab='brk';try{localStorage.setItem('v',tab)}catch(x){}}render();return}
   const bs=t.closest('[data-bks]');if(bs){brkSel=bs.dataset.bks;render();return}
   if(t.closest('[data-bkr]')){render();return}
-  if(t.closest('[data-bknew]')){bkSheet();return}
   if(t.closest('[data-bkx]')){const sh=$('#sheet');if(sh)sh.remove();return}
-  const sd=t.closest('[data-bkside]');if(sd){const s=sd.dataset.bkside;$('#bf_d').value=s;document.querySelectorAll('[data-bkside]').forEach(b=>b.setAttribute('aria-pressed',b===sd));const g=$('#bf_go');g.classList.toggle('sell',s==='SELL');g.textContent=T('Send '+s+' order',s+' ఆర్డర్ పంపు');bkCanSend=false;bkUpd();return}
-  const qs=t.closest('[data-bkq]');if(qs){const lot=LOTS[bkParse($('#bf_s').value).u]||1,i=$('#bf_q');i.value=Math.max(1,(+i.value||0)+(+qs.dataset.bkq)*lot);bkCanSend=false;bkUpd();bkCalc();return}
-  if(t.closest('[data-bkres]')){const out=$('#bf_r');out.className='bk-res';out.textContent='…';const r=await bkPost('resolve',{broker:$('#bf_b').value,exchange:$('#bf_e').value,text:$('#bf_s').value});
-    if(!r.ok){out.className='bk-res bad';out.textContent=r.j.error||'error';return}const rs0=(r.j.results||[]);out.innerHTML=rs0.length?rs0.map(x=>`<button class="bk-chip" data-bkpick="${esc(x.symbol)}|${esc(x.token)}">${esc(x.symbol)}</button>`).join(''):T('No match','ఏదీ దొరకలేదు');return}
-  const pk=t.closest('[data-bkpick]');if(pk){const[a,b]=pk.dataset.bkpick.split('|');$('#bf_s').value=a;$('#bf_t').value=b;$('#bf_r').textContent='';bkCalc();return}
+  const ls=t.closest('[data-bklot]');if(ls){const i=$('#bf_l');i.value=Math.max(1,(parseInt(i.value)||1)+(+ls.dataset.bklot));bkCanSend=false;bkUpd();bkCalc();return}
   if(t.closest('[data-bkchk]')){const out=$('#bf_c');out.className='bk-chk';out.textContent='…';$('#bf_go').disabled=true;
     const r=await bkPost('preview',{broker:$('#bf_b').value,order:bkOrder(),ref:$('#bf_f').value});
     if(!r.ok){out.innerHTML=`<div class="bad">✗ ${esc(r.j.error||'error')}</div>`;bkCanSend=false;bkUpd();return}const j=r.j;
@@ -1021,7 +1029,8 @@ document.addEventListener('click',async e=>{
   const md=t.closest('[data-bkmod]');if(md){const[b,id]=md.dataset.bkmod.split('|'),o=brkOrd[b+'|'+id];if(!o)return;const np=prompt(T('New limit price for ','కొత్త లిమిట్ ధర: ')+(o.symbol||''),o.price||'');if(np==null||!(+np>0))return;
     const r=await bkPost('modify',{broker:b,orderId:id,order:{symbol:o.symbol,exchange:o.exchange||'NFO',side:o.side,qty:o.qty,orderType:/SL|STOP/i.test(o.type||'')?'STOP_LOSS':'LIMIT',product:/INTRA|MIS|^I$/i.test(o.product||'')?'INTRADAY':'CARRYFORWARD',price:np,token:o.token||''},confirm:true});
     alert(r.ok?T('Modify sent','మార్పు పంపబడింది'):(r.j.error||'error')+(r.j.reasons?'\n'+r.j.reasons.join('\n'):'')+(r.j.message?'\n'+r.j.message:''));render();return}});
-document.addEventListener('input',e=>{const id=e.target.id;if(id==='bf_k')bkUpd();else if(e.target.closest&&e.target.closest('.bk-form')){bkCanSend=false;bkUpd();if(['bf_q','bf_p','bf_s'].includes(id))bkCalc()}});
+document.addEventListener('change',e=>{if(e.target.id==='bf_b')bkAutoResolve()});
+document.addEventListener('input',e=>{const id=e.target.id;if(id==='bf_k')bkUpd();else if(e.target.closest&&e.target.closest('.bk-form')){bkCanSend=false;bkUpd();if(['bf_l','bf_p'].includes(id))bkCalc()}});
 const VIEWS={settings:settingsView,today:todayView,days:daysView,strat:stratView,insight:insightView,vm:vmView,brk:brkView};
 async function render(){const sy=window.scrollY;saveUi();stale=false;drawMkBar();document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==tab));
   try{await VIEWS[tab]();{const st=$('#stamp');if(st)st.textContent=stale?T('offline · showing saved data','ఆఫ్‌లైన్ · సేవ్ చేసిన డేటా'):''}foldFilters();applyLang();if(sy>0&&Math.abs(window.scrollY-sy)>2)window.scrollTo(0,sy)}catch(e){view.innerHTML='<div class="empty err">'+T('Could not load data: ','డేటా లోడ్ కాలేదు: ')+esc(e.message)+'</div>'}}
