@@ -105,16 +105,17 @@ def main():
                 raise
             sha = api("GET", "branches/state", token)["commit"]["sha"]
             api("POST", "git/refs", token, {"ref": f"refs/heads/{BRANCH}", "sha": sha})
-        sha = None
-        try:
-            sha = api("GET", f"contents/{PATH}?ref={BRANCH}", token).get("sha")
-        except urllib.error.HTTPError as e:
-            if e.code != 404:
-                raise
-        body = {"message": f"azure shadow {day} {datetime.now(IST):%H:%M}", "branch": BRANCH, "content": base64.b64encode(payload.encode()).decode()}
-        if sha:
-            body["sha"] = sha
-        api("PUT", f"contents/{PATH}", token, body)
+        for path in (PATH, f"azure/days/{day}.json"):      # latest.json (app) + a per-day file so history is kept
+            sha = None
+            try:
+                sha = api("GET", f"contents/{path}?ref={BRANCH}", token).get("sha")
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+            body = {"message": f"azure shadow {day} {datetime.now(IST):%H:%M}", "branch": BRANCH, "content": base64.b64encode(payload.encode()).decode()}
+            if sha:
+                body["sha"] = sha
+            api("PUT", f"contents/{path}", token, body)
         mark.write_text(h)
         print("publish_azure: published", len(payload), "bytes")
     except Exception as e:  # noqa: BLE001
