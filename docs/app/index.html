@@ -17,7 +17,7 @@ h1{font-size:19px;margin:0;letter-spacing:.2px}h3{font-size:15px;margin:18px 0 8
 small,.mut{color:var(--mut)}.pos{color:var(--ok)}.neg{color:var(--bad)}.warnc{color:var(--warn)}
 .live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
 
-#srcbar{display:flex;gap:6px;margin:8px 0 0}#srcbar button{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--mut);font:inherit;font-size:12.5px;font-weight:600;padding:7px 0;border-radius:10px}#srcbar button[aria-pressed=true]{color:var(--acc);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--panel))}
+#srcbar[hidden]{display:none}#srcbar{display:flex;gap:6px;margin:8px 0 0}#srcbar button{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--mut);font:inherit;font-size:12.5px;font-weight:600;padding:7px 0;border-radius:10px}#srcbar button[aria-pressed=true]{color:var(--acc);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--panel))}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--bg2);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-right))}
 .tabs button{flex:1;background:none;border:0;color:var(--mut);font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:10px}
 .tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -585,6 +585,7 @@ const filtActive=()=>ui.per!=='all'||ui.sym!=='ALL'||ui.strat!=='all';
 const resetChip=()=>filtActive()?`<button class="cc rst" data-reset>↺ ${T('Reset filters','ఫిల్టర్లు రీసెట్')}</button>`:'';
 const inScope=t=>{const [a,b]=perRange();return t.date>=a&&t.date<=b&&(ui.sym==='ALL'||t.sym===ui.sym)};
 document.addEventListener('click',e=>{if(e.target.closest('[data-reset]')){ui.per='all';ui.from='';ui.to='';ui.sym='ALL';ui.strat='all';ui.ctlOpen=false;render()}});
+let lastLive='today';
 function drawMkBar(){const b=$('#mkbar');if(!b)return;
   if(ui.mkt!=='NSE'&&ui.mkt!=='MCX')ui.mkt='NSE';
   const ist=new Date(Date.now()+5.5*36e5),mins=ist.getUTCHours()*60+ist.getUTCMinutes(),wk=ist.getUTCDay(),wd=wk>0&&wk<6,
@@ -594,10 +595,11 @@ function drawMkBar(){const b=$('#mkbar');if(!b)return;
   b.innerHTML=`<button class="lab" data-mkv="NSE" aria-pressed="${m==='NSE'}">NSE<small>${sub.NSE} · ${st('NSE')}</small></button>
     <button class="tgl" data-mkv="${other}" role="switch" aria-checked="${m==='MCX'}" aria-label="${T('Switch between NSE and MCX','NSE మరియు MCX మధ్య మారండి')}"><i></i></button>
     <button class="lab" data-mkv="MCX" aria-pressed="${m==='MCX'}">MCX<small>${sub.MCX} · ${st('MCX')}</small></button>`;
+  if(m==='MCX'&&tab==='vm'){tab=(lastLive&&lastLive!=='vm')?lastLive:'today';try{localStorage.setItem('v',tab)}catch(er){}}
   let sb=$('#srcbar');if(!sb){sb=document.createElement('div');sb.id='srcbar';b.after(sb)}
+  sb.hidden=m==='MCX';
   sb.innerHTML=`<button data-src="live" aria-pressed="${tab!=='vm'}">${T('Live scanner','లైవ్ స్కానర్')}</button><button data-src="vm" aria-pressed="${tab==='vm'}">${T('Azure VM','అజూర్ VM')}</button>`;
   document.documentElement.dataset.mkt=m;document.title=m+' · Options Scanner'}
-let lastLive='today';
 document.addEventListener('click',e=>{const x=e.target.closest('[data-src]');if(!x)return;if(x.dataset.src==='vm'){if(tab!=='vm')lastLive=tab;tab='vm'}else{tab=(lastLive&&lastLive!=='vm')?lastLive:'today'}try{localStorage.setItem('v',tab)}catch(er){}scrollTo(0,0);render()});
 document.addEventListener('click',e=>{const m=e.target.closest('[data-mkv]');if(m){ui.mkt=m.dataset.mkv;ui.sym='ALL';ui.strat='all';ui.ctlOpen=false;CFG.mkt=ui.mkt;saveCfg();try{history.replaceState(null,'','#'+ui.mkt.toLowerCase())}catch(x){}render()}});
 
