@@ -770,7 +770,11 @@ const getAS=()=>{try{const a=JSON.parse(localStorage.getItem('alertSel')||'null'
 const setAS=a=>{try{a===null?localStorage.removeItem('alertSel'):localStorage.setItem('alertSel',JSON.stringify(a))}catch(e){}try{window.pushSync&&window.pushSync()}catch(e){}};
 const asOn=k=>(getAS()||DEF_ALERT).includes(String(k).replace(/_wsl$/,''));
 const ntfyBase=()=>{try{return(localStorage.getItem('ntfyBase')||'').trim()}catch(e){return''}};
-function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.08;o.start();o.stop(a.currentTime+.25)}catch(e){}}
+function beep(){/* knock-knock: two short wooden thuds (synthesised, no audio file) */
+  try{const A=window.AudioContext||window.webkitAudioContext,a=new A();if(a.state==='suspended')a.resume();
+    const knock=t=>{const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(240,t);o.frequency.exponentialRampToValueAtTime(85,t+.07);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.9,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+.14);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+.16);
+      const n=a.createBuffer(1,a.sampleRate*.03,a.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);const ns=a.createBufferSource(),f=a.createBiquadFilter(),ng=a.createGain();f.type='bandpass';f.frequency.value=1400;ns.buffer=n;ng.gain.value=.35;ns.connect(f);f.connect(ng);ng.connect(a.destination);ns.start(t)};
+    const t0=a.currentTime+.02;knock(t0);knock(t0+.16);setTimeout(()=>{try{a.close()}catch(e){}},700)}catch(e){}}
 function toast(title,body,kind){const el=document.createElement('div');el.className='toast '+(kind||'');el.innerHTML='<b>'+esc(title)+'</b>'+esc(body)+'<button class="tx" aria-label="Dismiss">✕</button>';const box=$('#toasts');while(box.children.length>=2)box.firstChild.remove();box.appendChild(el);
   let tm=setTimeout(()=>gone(0),7000),x0=null,y0=null,dx=0,dy=0,t0=0,moved=false;
   function gone(dir){clearTimeout(tm);if(!el.isConnected)return;el.style.transition='transform .2s ease-out,opacity .2s';el.style.transform=dir?`translateX(${dir*110}%)`:'translateY(-30px)';el.style.opacity='0';setTimeout(()=>el.remove(),200)}
