@@ -889,6 +889,7 @@ async function brokerCard(){const el=$('#brk');if(!el)return;
   const rows=j?j.brokers.map(b=>`<div class="row"><label>${esc(b.label)}</label><span class="${b.configured?'pos':'mut'}">${b.configured?T('Keys set','కీలు సెట్'):T('Not connected','కనెక్ట్ కాలేదు')}</span></div>`).join(''):`<p class="mut">${T('Status unavailable','స్టేటస్ అందుబాటులో లేదు')}: ${esc(err)}</p>`;
   el.innerHTML=`<h4>${T('Brokers','బ్రోకర్లు')}</h4>${rows}
   <p>${T('Keys are added by you as Cloudflare Pages secrets, never typed here. Real orders stay locked until you set BROKER_LIVE_ORDERS=1. The preview below sends nothing.','కీలను మీరే Cloudflare Pages secrets లో పెట్టాలి, ఇక్కడ టైప్ చేయకూడదు. BROKER_LIVE_ORDERS=1 పెట్టే వరకు నిజమైన ఆర్డర్లు లాక్‌లో ఉంటాయి. కింది ప్రివ్యూ ఏదీ పంపదు.')}</p>
+  <div class="row"><label>${T('Demo mode (fake data to try the Broker tab)','డెమో మోడ్ (Broker ట్యాబ్ ప్రయత్నించడానికి నకిలీ డేటా)')}</label><button class="chip" data-bkdemo="${brkDemo()?0:1}">${brkDemo()?T('On','ఆన్'):T('Off','ఆఫ్')}</button></div>
   <details><summary>${T('Preview an order (nothing is sent)','ఆర్డర్ ప్రివ్యూ (ఏదీ పంపబడదు)')}</summary>
   <div class="row"><label>${T('Broker','బ్రోకర్')}</label><select id="bk_b">${(j?j.brokers:[]).map(b=>`<option value="${b.id}">${esc(b.label)}</option>`).join('')}</select></div>
   <div class="row"><label>${T('Symbol','సింబల్')}</label><input id="bk_s" value="NIFTY" autocapitalize="characters"></div>
@@ -902,11 +903,23 @@ document.addEventListener('click',async e=>{if(!e.target.closest('[data-bkprev]'
 
 /* ---------- Broker tab: READ-ONLY positions, orders and trades from connected brokers (no order is placed from here) ---------- */
 let brkSel='all',brkTimer=null,brkSt=null,brkOrd={};
+/* Demo mode: fake data so the Broker tab can be tried without keys. Nothing is sent anywhere. Toggle in Settings > Brokers. */
+const brkDemo=()=>{try{return localStorage.getItem('brkDemo')==='1'}catch(e){return false}};
+const DEMO_ST={liveOrders:true,limits:{maxQty:65,maxOrders:5,lossRs:3000,devPct:15,allowMarket:false},brokers:[{id:'angelone',label:'Angel One SmartAPI',configured:true},{id:'mstock',label:'mStock (Type B)',configured:true}]};
+const DEMO_BOOK=()=>({updated:new Date().toISOString(),brokers:[
+ {broker:'angelone',errors:[],trades:[],positions:[{symbol:'NIFTY02DEC2625800CE',exchange:'NFO',product:'INTRADAY',qty:65,avg:118.5,ltp:140.2,pnl:1410.5},{symbol:'SENSEX04DEC2685000PE',exchange:'BFO',product:'INTRADAY',qty:20,avg:310,ltp:286.4,pnl:-472},{symbol:'BANKNIFTY30DEC2658000CE',exchange:'NFO',product:'INTRADAY',qty:0,avg:205,ltp:0,pnl:620}],
+  orders:[{id:'D1001',time:'30-Nov-2026 09:47:12',symbol:'NIFTY02DEC2625800CE',exchange:'NFO',side:'BUY',qty:65,price:120,avg:118.5,type:'LIMIT',product:'INTRADAY',status:'COMPLETE',token:'45001'},
+   {id:'D1002',time:'30-Nov-2026 10:22:40',symbol:'NIFTY02DEC2625900CE',exchange:'NFO',side:'BUY',qty:65,price:96,type:'LIMIT',product:'INTRADAY',status:'OPEN',token:'45002'},
+   {id:'D1003',time:'30-Nov-2026 11:05:03',symbol:'SENSEX04DEC2685000PE',exchange:'BFO',side:'BUY',qty:20,price:310,avg:310,type:'LIMIT',product:'INTRADAY',status:'COMPLETE',token:'45003'},
+   {id:'D1004',time:'30-Nov-2026 12:31:55',symbol:'MIDCPNIFTY30DEC2613000CE',exchange:'NFO',side:'BUY',qty:120,price:88,type:'LIMIT',product:'INTRADAY',status:'REJECTED',text:'Insufficient margin',token:'45004'}]},
+ {broker:'mstock',errors:[],trades:[],positions:[{symbol:'NIFTY02DEC2625700PE',exchange:'NFO',product:'INTRADAY',qty:65,avg:72,ltp:64.5,pnl:-487.5}],
+  orders:[{id:'M2001',time:'30-Nov-2026 13:10:21',symbol:'NIFTY02DEC2625700PE',exchange:'NFO',side:'BUY',qty:65,price:72,avg:72,type:'LIMIT',product:'INTRADAY',status:'COMPLETE',token:'46001'}]}]});
 async function brkView(){
   let j=null,err='';
-  try{const r=await fetch('/broker/book?broker='+encodeURIComponent(brkSel),{cache:'no-store'});if(r.ok)j=await r.json();else{const e=await r.json().catch(()=>({}));err=e.error||('HTTP '+r.status)}}catch(e){err=String(e.message||e)}
-  const sts=await fetch('/broker/status',{cache:'no-store'}).then(r=>r.json()).catch(()=>null),all=sts?sts.brokers:[];brkSt=sts;
-  const seg=`<div class="bk-seg"><button class="chip" data-bks="all" aria-pressed="${brkSel==='all'}">${T('All','అన్నీ')}</button>${all.map(b=>`<button class="chip" data-bks="${b.id}" aria-pressed="${brkSel===b.id}" ${b.configured?'':'style="opacity:.5"'}>${esc(b.label.split(' ')[0])}</button>`).join('')}<button class="chip" data-bkr="1" style="margin-left:auto">↻ ${T('Refresh','రిఫ్రెష్')}</button></div>`+(sts?(sts.liveOrders?`<div class="bk-lock on">🔓 ${T('Live orders ON','లైవ్ ఆర్డర్లు ఆన్')} · ${T('max qty','గరిష్ట పరిమాణం')} ${sts.limits.maxQty||'—'} · ${T('max orders/day','రోజుకు గరిష్ట ఆర్డర్లు')} ${sts.limits.maxOrders}</div>`:`<div class="bk-lock">🔒 ${T('Orders are locked (view only). Unlock only by adding the BROKER_LIVE_ORDERS=1 secret yourself.','ఆర్డర్లు లాక్ చేయబడ్డాయి (చూడటం మాత్రమే). BROKER_LIVE_ORDERS=1 secret మీరే పెడితేనే అన్‌లాక్.')}</div>`):'');
+  if(brkDemo()){j=DEMO_BOOK();if(brkSel!=='all')j.brokers=j.brokers.filter(b=>b.broker===brkSel)}
+  else try{const r=await fetch('/broker/book?broker='+encodeURIComponent(brkSel),{cache:'no-store'});if(r.ok)j=await r.json();else{const e=await r.json().catch(()=>({}));err=e.error||('HTTP '+r.status)}}catch(e){err=String(e.message||e)}
+  const sts=brkDemo()?DEMO_ST:await fetch('/broker/status',{cache:'no-store'}).then(r=>r.json()).catch(()=>null),all=sts?sts.brokers:[];brkSt=sts;
+  const seg=(brkDemo()?`<div class="bk-lock on" style="border-style:dashed">🧪 ${T('DEMO MODE: fake data, nothing is sent to any broker.','డెమో మోడ్: నకిలీ డేటా, ఏ బ్రోకర్‌కూ ఏదీ వెళ్ళదు.')} <button class="chip" data-bkdemo="0" style="margin-left:6px">${T('Turn off','ఆఫ్ చేయి')}</button></div>`:'')+`<div class="bk-seg"><button class="chip" data-bks="all" aria-pressed="${brkSel==='all'}">${T('All','అన్నీ')}</button>${all.map(b=>`<button class="chip" data-bks="${b.id}" aria-pressed="${brkSel===b.id}" ${b.configured?'':'style="opacity:.5"'}>${esc(b.label.split(' ')[0])}</button>`).join('')}<button class="chip" data-bkr="1" style="margin-left:auto">↻ ${T('Refresh','రిఫ్రెష్')}</button></div>`+(sts?(sts.liveOrders?`<div class="bk-lock on">🔓 ${T('Live orders ON','లైవ్ ఆర్డర్లు ఆన్')} · ${T('max qty','గరిష్ట పరిమాణం')} ${sts.limits.maxQty||'—'} · ${T('max orders/day','రోజుకు గరిష్ట ఆర్డర్లు')} ${sts.limits.maxOrders}</div>`:`<div class="bk-lock">🔒 ${T('Orders are locked (view only). Unlock only by adding the BROKER_LIVE_ORDERS=1 secret yourself.','ఆర్డర్లు లాక్ చేయబడ్డాయి (చూడటం మాత్రమే). BROKER_LIVE_ORDERS=1 secret మీరే పెడితేనే అన్‌లాక్.')}</div>`):'');
   if(!j||!j.brokers||!j.brokers.length){
     view.innerHTML=seg+`<div class="card" style="padding:14px"><h3 style="margin:0 0 6px">${T('Broker','బ్రోకర్')}</h3><p class="mut" style="margin:0">${err?esc(err):T('No broker is connected yet.','ఏ బ్రోకరూ ఇంకా కనెక్ట్ కాలేదు.')}</p>
     <ol class="mut" style="font-size:12.5px;margin:10px 0 0;padding-left:18px"><li>${T('In Cloudflare Pages, add the broker secrets yourself (never share them in chat).','Cloudflare Pages లో బ్రోకర్ secrets మీరే పెట్టండి (చాట్‌లో ఎవరికీ ఇవ్వవద్దు).')}</li><li>${T('Angel One: ANGEL_API_KEY, ANGEL_ACCESS_TOKEN · mStock: MSTOCK_API_KEY, MSTOCK_ACCESS_TOKEN','Angel One: ANGEL_API_KEY, ANGEL_ACCESS_TOKEN · mStock: MSTOCK_API_KEY, MSTOCK_ACCESS_TOKEN')}</li><li>${T('Access tokens expire daily; renew the token each morning.','యాక్సెస్ టోకెన్లు రోజూ ముగుస్తాయి; ప్రతి ఉదయం టోకెన్ రెన్యూ చేయండి.')}</li></ol></div>
@@ -930,7 +943,12 @@ async function brkView(){
   clearTimeout(brkTimer);brkTimer=setTimeout(()=>{if(tab==='brk')render()},30000)}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-bks]');if(a){brkSel=a.dataset.bks;render();return}if(e.target.closest('[data-bkr]'))render()});
 
-async function bkPost(path,body){const r=await fetch('/broker/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j}}
+async function bkPost(path,body){
+  if(brkDemo()){await new Promise(r=>setTimeout(r,500));
+    if(path==='preview')return{ok:true,j:{canSend:true,locked:false,blocked:[],warnings:[],sent:false}};
+    if(path==='resolve')return{ok:true,j:{results:[{symbol:'NIFTY02DEC2626000CE',token:'45010',exchange:'NFO'},{symbol:'NIFTY02DEC2626000PE',token:'45011',exchange:'NFO'}]}};
+    return{ok:true,j:{sent:true,orderId:'DEMO'+Math.floor(Math.random()*9000+1000)}}}
+const r=await fetch('/broker/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j}}
 function bkSheet(pre){const sts=brkSt;if(!sts)return;const ready=sts.brokers.filter(b=>b.configured);let sh=$('#sheet');if(sh)sh.remove();sh=document.createElement('div');sh.id='sheet';
   pre=pre||{};const v=(k,d)=>esc(pre[k]??d??'');
   sh.innerHTML=`<div class="sh-bd" data-bkx="1"></div><div class="sh"><div style="overflow:auto;padding:14px 16px 18px" class="bk-form"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">${T('New order','కొత్త ఆర్డర్')}</b><button class="btn" data-bkx="1">✕</button></div>
@@ -948,6 +966,7 @@ function bkSheet(pre){const sts=brkSt;if(!sts)return;const ready=sts.brokers.fil
 const bkOrder=()=>({symbol:$('#bf_s').value,exchange:$('#bf_e').value,side:$('#bf_d').value,qty:$('#bf_q').value,orderType:$('#bf_o').value,product:$('#bf_pr').value,price:$('#bf_p').value,trigger:$('#bf_g').value||null,token:$('#bf_t').value.trim()});
 document.addEventListener('click',async e=>{
   const t=e.target;
+  const dm=t.closest('[data-bkdemo]');if(dm){try{localStorage.setItem('brkDemo',dm.dataset.bkdemo)}catch(x){}if(dm.dataset.bkdemo==='1'){tab='brk';try{localStorage.setItem('v',tab)}catch(x){}}render();return}
   if(t.closest('[data-bknew]')){bkSheet();return}
   if(t.closest('[data-bkx]')){const sh=$('#sheet');if(sh)sh.remove();return}
   if(t.closest('[data-bkres]')){const out=$('#bf_r');out.className='bk-res';out.textContent='…';const r=await bkPost('resolve',{broker:$('#bf_b').value,exchange:$('#bf_e').value,text:$('#bf_s').value});
