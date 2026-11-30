@@ -130,6 +130,10 @@ while True:
                 with open(DATA / "runs" / f"{date}.jsonl", "a") as f:
                     f.write(json.dumps({"market": m, "slot": slot.isoformat(), "start": now.isoformat(), "delay_s": 0, "duration_s": 600,
                                         "rc": 1, "error": "timeout 600s", "log_errors": 0, "log_warnings": 0, "http403": 0}) + "\n")
+            try:   # optional: publish alerts/trades for the app's VM tab (no-op without AZURE_PUBLISH_TOKEN); never blocks the loop
+                subprocess.run([sys.executable, str(ROOT / "deploy" / "shadow" / "publish_azure.py")], timeout=90)
+            except Exception as e:  # noqa: BLE001
+                print("publish_azure error:", e, flush=True)
             ok, err = last_run_ok(m, date)
             if ok:
                 if streak[m] >= 3:
