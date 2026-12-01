@@ -104,7 +104,7 @@ def _suppressed(what: str, critical: bool = False) -> bool:
 
 def short_id(trade: dict) -> str:
     """Short unique trade ID shown in alerts and in the app (e.g. '1127-T3'): MMDD + initials of the label + its number.
-    The app derives the same ID from the same state fields (docs/app/index.html tidOf), so you can type it into My trades."""
+    The app derives the same ID from the same state fields (docs/app/js/journal.js tidOf), so you can type it into My trades."""
     import re as _re
     try:
         m = _re.match(r"\s*([A-Za-z]+)\s*(\d+)", str(trade.get("display_label") or ""))
