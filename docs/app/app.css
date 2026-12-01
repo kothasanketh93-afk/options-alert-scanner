@@ -326,6 +326,6 @@ body{background-image:radial-gradient(1200px 400px at 85% -120px,color-mix(in sr
 :root:not([data-theme=light]) body{background:#000}
 
 .sgrab{padding:10px 0 4px;cursor:grab;touch-action:none;flex:none}.sgrab i{display:block;width:46px;height:5px;border-radius:5px;background:var(--line);margin:0 auto}
-.sh [data-sdrag]{touch-action:none}.sh{overflow:hidden}.sh>:last-child{min-height:0}
+.sh [data-sdrag]{touch-action:none}.sh{overflow:hidden}.sh>.sgrab,.sh>.sh-h,.sh>.sh-s,.sh>.sh-f{flex:none}.sh>.sh-l,.sh>.bk-form{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}.sh-f{padding:10px 14px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel)}.sh-l{padding-bottom:10px}
 .tbar{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:0 8px 4px;touch-action:none}.tbar b{text-align:center;font-size:16px}
 .tbar .sh-x{width:40px;height:40px;border:0;background:transparent;color:var(--fg);font-size:20px;border-radius:50%}.tbar .sh-x:active{background:var(--line)}
