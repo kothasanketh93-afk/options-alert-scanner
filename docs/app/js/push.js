@@ -4,6 +4,8 @@
   const sync=async()=>{if(!tok)return;try{await fetch('/api/push-register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tok,strategies:getAS()||DEF_ALERT})})}catch(e){}};
   window.pushSync=sync;
   (async()=>{try{
+    /* knock sound for the tray notification: needs res/raw/knock.wav inside the APK (added by build_android.yml); the scanner sends to this channel only after the owner approves fcm_notify.CHANNEL_ID=alerts_knock */
+    try{await P.createChannel({id:'alerts_knock',name:'Trade alerts (knock)',description:'Entry, stop-loss and target alerts',importance:5,visibility:1,vibration:true,sound:'knock.wav'})}catch(e){}
     try{await P.createChannel({id:'alerts',name:'Trade alerts',description:'Entry, stop-loss and target alerts',importance:5,visibility:1,vibration:true})}catch(e){}
     let p=await P.checkPermissions();if(p.receive==='prompt'||p.receive==='prompt-with-rationale')p=await P.requestPermissions();
     if(p.receive!=='granted')return;

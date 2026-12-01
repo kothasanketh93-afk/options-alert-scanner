@@ -36,6 +36,7 @@ jobs:
           npx cap add android
           npx @capacitor/assets generate --android --assetPath assets
           npx cap sync android
+          mkdir -p android/app/src/main/res/raw && cp sounds/knock.wav android/app/src/main/res/raw/knock.wav
       - name: Add Firebase config (push) if the secret exists
         env:
           GS: ${{ secrets.GOOGLE_SERVICES_JSON }}
