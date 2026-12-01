@@ -10,16 +10,16 @@ async function lkOk(){if(lkBuf.length<4)return;
     const p=pinGet();if(p&&await pinHash(lkBuf,p.s)===p.h){lkFail=0;lkBuf='';$('#lock').hidden=true;return}
     lkFail++;lkBuf='';const lk=$('#lock .lk');lk.classList.add('bad');setTimeout(()=>lk.classList.remove('bad'),350);if(lkFail>=5){lkWait=Date.now()+30000*(lkFail-4);return lkDraw(T('Too many tries. Wait 30s','చాలా తప్పులు. 30సె ఆగండి'))}lkDraw(T('Wrong PIN','తప్పు PIN'));return}
   if(lkMode==='new'){lkNew=lkBuf;lkBuf='';lkMode='confirm';return lkDraw(T('Repeat the PIN','PIN మళ్ళీ నమోదు'))}
-  if(lkMode==='confirm'){if(lkBuf!==lkNew){lkBuf='';lkMode='new';return lkDraw(T('Did not match. New PIN (4-6 digits)','సరిపోలలేదు. కొత్త PIN (4-6 అంకెలు)'))}
+  if(lkMode==='confirm'){if(lkBuf!==lkNew){lkBuf='';lkMode='new';return lkDraw(T('Did not match. New 4-digit PIN','సరిపోలలేదు. కొత్త 4 అంకెల PIN'))}
     await pinSet(lkBuf);$('#lock').hidden=true;toast(T('App lock on','యాప్ లాక్ ఆన్'),'');if(lkDone)lkDone();return}
   if(lkMode==='verify'){const p=pinGet();if(p&&await pinHash(lkBuf,p.s)===p.h){$('#lock').hidden=true;if(lkDone)lkDone();return}lkBuf='';lkDraw(T('Wrong PIN','తప్పు PIN'))}}
 $('#lkp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;
-  if(k==='x')lkBuf=lkBuf.slice(0,-1);else if(k==='ok')return lkOk();else if(lkBuf.length<6)lkBuf+=k;lkDraw($('#lkm').textContent);if(lkBuf.length===6)lkOk()});
+  if(k==='x')lkBuf=lkBuf.slice(0,-1);else if(k==='ok')return lkOk();else if(lkBuf.length<4)lkBuf+=k;lkDraw($('#lkm').textContent);if(lkBuf.length===4)lkOk()});
 const lkIfOn=()=>{if(pinGet()&&!started0)lkShow('unlock')};let started0=false;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)lkAt=Date.now();else if(pinGet()&&lkAt&&Date.now()-lkAt>60000&&$('#lock').hidden)lkShow('unlock')});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pin],[data-csv]');if(!b)return;
   if(b.dataset.csv!==undefined)return exportCsv(b.dataset.csv);
-  const a=b.dataset.pin;if(a==='set')lkShow('new',T('New PIN (4-6 digits)','కొత్త PIN (4-6 అంకెలు)'),()=>render());
+  const a=b.dataset.pin;if(a==='set')lkShow('new',T('New 4-digit PIN','కొత్త 4 అంకెల PIN'),()=>render());
   if(a==='off')lkShow('verify',T('Enter PIN to turn off','ఆఫ్ చేయడానికి PIN'),()=>{try{localStorage.removeItem(PINK)}catch(x){}toast(T('App lock off','యాప్ లాక్ ఆఫ్'),'');render()})});
 async function bannerSync(){const el=$('#edu');if(!el)return;try{const j=await fetch('/broker/status',{cache:'no-store'}).then(r=>r.ok?r.json():null);
   if(j&&j.liveOrders)el.innerHTML='<b>🔴 '+T('Live orders UNLOCKED','లైవ్ ఆర్డర్లు అన్‌లాక్')+'</b> · '+T('real money, not paper','నిజమైన డబ్బు, పేపర్ కాదు');
