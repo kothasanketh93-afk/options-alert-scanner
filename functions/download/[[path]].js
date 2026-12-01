@@ -13,6 +13,11 @@ ol{padding-left:20px;color:#c5cddd}li{margin:8px 0}small{color:#8a95aa}</style><
 export async function onRequestGet({ params, env }) {
   const sub = [].concat(params.path || []).join("/");
   if (sub === "" ) return new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+  if (sub === "version") {
+    if (!env.DATA) return new Response("{}", { status: 503, headers: { "content-type": "application/json" } });
+    const h = await env.DATA.head(KEY).catch(() => null);
+    return new Response(JSON.stringify(h ? { uploaded: h.uploaded.toISOString(), size: h.size } : {}), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  }
   if (sub !== "options-scanner.apk") return new Response("Not found", { status: 404 });
   if (!env.DATA) return new Response("R2 binding DATA is missing", { status: 503 });
   let obj;

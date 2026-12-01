@@ -28,6 +28,7 @@ async def main():
                 u = r.request.url
                 if '/data/state/' in u and '/mcx/' not in u: return await r.fulfill(status=200, body=json.dumps(STATE), content_type='application/json')
                 if 'ledger/outcomes.csv' in u and '/mcx/' not in u: return await r.fulfill(status=200, body=CSV, content_type='text/csv')
+                if '/download/version' in u: return await r.fulfill(status=200, body='{"uploaded":"2026-12-01T03:42:00.000Z","size":1}', content_type='application/json')
                 if '/broker/status' in u: return await r.fulfill(status=200, body=json.dumps({'liveOrders': live, 'limits': {}, 'brokers': []}), content_type='application/json')
                 if u.startswith(base + '/data/') or '/azure/' in u or '/mcx/' in u: return await r.fulfill(status=404, body='{}')
                 await r.continue_()
@@ -39,6 +40,7 @@ async def main():
                 for t in ['today', 'days', 'strat', 'insight', 'settings']:
                     await pg.click(f'.tabs button[data-v="{t}"]'); await pg.wait_for_timeout(800)
                     check(len(await pg.inner_html('#view')) > 200, f'tab {t} renders')
+                await pg.wait_for_timeout(800); ut = await pg.inner_text('#upd'); check('Latest APK' in ut and '1 Dec' in ut, f'updates card shows APK date: {ut[:90]!r}')
                 # CSV export
                 async with pg.expect_download() as d:
                     await pg.click('[data-csv]')
