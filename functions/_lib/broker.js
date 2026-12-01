@@ -63,3 +63,10 @@ export function validate(raw) {
   if (o.orderType !== "MARKET" && !(o.price > 0)) return { error: "price is required for LIMIT and STOP_LOSS" };
   return { order: o };
 }
+
+// Write endpoints only accept requests that came from this app: a custom header (cross-site forms cannot set it) and, when present, a same-origin Origin.
+export function fromApp(request) {
+  if (request.headers.get("x-scanner-app") !== "1") return false;
+  const o = request.headers.get("origin");
+  return !o || o === new URL(request.url).origin;
+}

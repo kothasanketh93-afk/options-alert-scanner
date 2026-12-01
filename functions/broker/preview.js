@@ -1,7 +1,8 @@
 // POST /broker/preview : DRY RUN. Runs every safety check and shows the request that would be sent. Sends nothing to any broker order endpoint.
-import { BROKERS, validate, json } from "../_lib/broker.js";
+import { BROKERS, validate, json, fromApp } from "../_lib/broker.js";
 import { check, limits } from "../_lib/trade.js";
 export async function onRequestPost({ request, env }) {
+  if (!fromApp(request)) return json({ error: "forbidden" }, 403);
   let b; try { b = await request.json(); } catch { return json({ error: "invalid JSON" }, 400); }
   const br = BROKERS[b.broker];
   if (!br) return json({ error: "unknown broker" }, 400);
