@@ -35,7 +35,7 @@ async function exportCsv(kind){const rows=(await ledger()).slice().sort((a,b)=>(
 /* ---------- App updates card: the web part is always the latest; only the APK shell needs a manual install ---------- */
 const inApk=()=>{const C=window.Capacitor;return !!(C&&C.isNativePlatform&&C.isNativePlatform())};
 async function updSync(){const el=$('#upd');if(!el)return;let j=null;try{j=await fetch('/download/version',{cache:'no-store'}).then(r=>r.ok?r.json():null)}catch(e){}
-  const ui=$('#updin');if(ui&&inApk()&&window.Capacitor.registerPlugin)ui.hidden=false;const a=$('#updapk');if(a&&inApk())a.href='intent://'+location.host+'/download#Intent;scheme=https;package=com.android.chrome;end';
+  const ui=$('#updin');if(ui&&inApk()&&window.Capacitor.registerPlugin)ui.hidden=false;
   if(!j||!j.uploaded){el.textContent=T('Screens and data update by themselves. Could not check the APK just now.','స్క్రీన్లు, డేటా వాటంతట అవే అప్‌డేట్ అవుతాయి. APK ను ఇప్పుడు తనిఖీ చేయలేకపోయాం.');return}
   let seen=null;try{seen=localStorage.getItem('apkSeen')}catch(e){}
   const d=new Date(j.uploaded),ds=d.toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}),isNew=!seen||seen<j.uploaded;
@@ -43,6 +43,7 @@ async function updSync(){const el=$('#upd');if(!el)return;let j=null;try{j=await
   el.dataset.up=j.uploaded}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-upd]');if(!b)return;
   if(b.dataset.upd==='in'){updInstall(b);return}
+  if(b.dataset.upd==='apk'&&inApk()){e.preventDefault();const u=location.origin+'/download';try{navigator.clipboard.writeText(u)}catch(x){}toast(T('Link copied. Open Chrome and paste it','లింక్ కాపీ అయింది. Chrome తెరిచి పేస్ట్ చేయండి'),u,'');}
   if(b.dataset.upd==='apk'){try{localStorage.setItem('apkSeen',($('#upd')||{dataset:{}}).dataset.up||new Date().toISOString())}catch(x){}return}
   try{Object.keys(localStorage).filter(k=>k.startsWith('c:')).forEach(k=>localStorage.removeItem(k))}catch(x){}
   (async()=>{try{if(window.caches){for(const k of await caches.keys())await caches.delete(k)}}catch(x){}location.reload()})()});
