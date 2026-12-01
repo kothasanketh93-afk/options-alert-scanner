@@ -4,17 +4,19 @@ function est(t,lot){ // estimated 1-lot rupees for today's trade
   if(s=='T2_HIT')x=num(t.target_2);else if(s=='SL_HIT')x=num(t.stop_loss);else if(s=='T1_THEN_SL')x=num(t.initial_stop_loss)==null?e:e;
   else if(/EOD|OPEN/.test(s)||s=='T1_HIT_THEN_EOD')x=num(t.eod_last_price)??num(t.last_price);
   return x==null?null:(x-e)*lot}
-async function todayView(){
-  const [n,m]=await Promise.all([loadState(''),loadState('mcx/')]);const items=[];
+async function todayView(vmj){
+  const vm=!!vmj;let n,m;
+  if(vm){n={date:vmj.date,s:vmState(vmj.nse,(vmj.runs||{}).nse,false)};m=(vmj.mcx&&(vmj.mcx.trades||[]).length)?{date:vmj.date,s:vmState(vmj.mcx,(vmj.runs||{}).mcx,true)}:null}
+  else [n,m]=await Promise.all([loadState(''),loadState('mcx/')]);const items=[];
   const add=(src,o,live)=>Object.values(o||{}).forEach(t=>items.push({...t,_src:src,_live:live}));
-  if(n){add('NSE',n.s.trades,true);['shadow_trades','fib_pivot_shadow_trades','orb_pivot_shadow_trades','sweep_shadow_trades','rfp_shadow_trades'].forEach(k=>add('NSE',n.s[k],false))}
+  if(n){add('NSE',n.s.trades,!vm);['shadow_trades','fib_pivot_shadow_trades','orb_pivot_shadow_trades','sweep_shadow_trades','rfp_shadow_trades'].forEach(k=>add('NSE',n.s[k],false))}
   if(m)add('MCX',m.s.mcx_shadow_trades,false);
   /* a push can arrive ~1 min before the state mirror: show its card now (deduped by trade_id once the state has it; only for the entry window) */
-  try{const have=new Set(items.map(x=>x.trade_id));JSON.parse(localStorage.getItem('ptr')||'[]').forEach(p=>{if(p&&p.trade_id&&!have.has(p.trade_id)&&Date.now()-Date.parse(p.alert_time)<25*6e4&&String(p.alert_time).slice(0,10)===istDate(0))items.push({...p,status:'WAITING_ENTRY',_src:'NSE',_live:true})})}catch(e){}
+  if(!vm)try{const have=new Set(items.map(x=>x.trade_id));JSON.parse(localStorage.getItem('ptr')||'[]').forEach(p=>{if(p&&p.trade_id&&!have.has(p.trade_id)&&Date.now()-Date.parse(p.alert_time)<25*6e4&&String(p.alert_time).slice(0,10)===istDate(0))items.push({...p,status:'WAITING_ENTRY',_src:'NSE',_live:true})})}catch(e){}
   const seen=new Set(),sig=new Set();let list=items.filter(t=>t.trade_id&&!seen.has(t.trade_id)&&seen.add(t.trade_id));
   list.sort((x,y)=>(y._live?1:0)-(x._live?1:0));/* live copy wins over its shadow twin */
   list=list.filter(t=>{const k=[t._src,t.symbol,t.strike,t.direction,t.alert_time,nm(t.strategy)].join('|');if(sig.has(k))return false;sig.add(k);return true});
-  const tg=t=>t._live||(t.strategy==='fvg'&&t._src==='NSE')||(t.strategy==='ema_pb'&&t._src==='MCX');
+  const tg=t=>!vm&&(t._live||(t.strategy==='fvg'&&t._src==='NSE')||(t.strategy==='ema_pb'&&t._src==='MCX'));
   const lotOf=t=>t._src=='MCX'?(CFG.lots[t.symbol]??num(t.lot_multiplier)):LOTS[t.symbol];
   if(ui.mkt!=='ALL')list=list.filter(t=>t._src===ui.mkt);
   list.forEach(t=>{t._tg=tg(t);t._s=stat(t);t._lot=lotOf(t);t._est=est(t,t._lot)});
@@ -24,7 +26,7 @@ async function todayView(){
   /* one card per signal: same symbol+direction+alert time is ONE idea (ITM/ATM/OTM strikes and strategy variants are siblings) */
   base0=collapse(base0,t=>[t._src,t.symbol,t.direction,t.alert_time,ui.strat==='all'?'':skey0(t)].join('|'),t=>ui.strat==='all'?nm(t.strategy):String(t.strike).replace(/\.0$/,''),t=>(t._live?4:0)+(VAR_RE.test(t.strategy)?0:2)+(t.moneyness==='ATM'?1.5:0)+(t._src==='NSE'&&t.strategy==='fvg'||t._src==='MCX'&&t.strategy==='ema_pb'?1:0));
   const skey=t=>t._live?'live_scored':t.strategy;
-  const base=ui.strat==='all'?base0:base0.filter(t=>sm(skey(t))),bAll=ui.basis==='all'||ui.strat!=='all';
+  const base=ui.strat==='all'?base0:base0.filter(t=>sm(skey(t))),bAll=vm||ui.basis==='all'||ui.strat!=='all';
   const DONE=DONE_RE,isOpen=t=>isOpenT(t._s,t),isWait=t=>isWaitT(t._s,t);const win=t=>/T2_HIT|T1_HIT_THEN_EOD/.test(t._s),loss=t=>t._s=='SL_HIT',open=t=>isOpen(t)||isWait(t);
   const shown=base.filter(t=>(bAll||t._tg)&&(ui.st=='all'||(ui.st=='won'&&win(t))||(ui.st=='lost'&&loss(t))||(ui.st=='half'&&t._s==='T1_THEN_SL')||(ui.st=='open'&&open(t))));
   const closed=base.filter(t=>t._est!=null&&DONE.test(t._s)),sum=closed.reduce((a,t)=>a+t._est,0);
@@ -33,7 +35,7 @@ async function todayView(){
   const ist=new Date(Date.now()+5.5*36e5),mins=ist.getUTCHours()*60+ist.getUTCMinutes(),wk=ist.getUTCDay(),nOpen=wk>0&&wk<6&&mins>=555&&mins<=935,mOpen=wk>0&&wk<6&&mins>=540&&mins<=1425,cls=(a,o)=>!o?'mut':a==null?'warnc':a>20?'neg':a>10?'warnc':'pos';
   const liveS=base.filter(t=>t._live&&DONE.test(t._s)&&t._est!=null).reduce((a,t)=>a+t._est,0),shS=sum-liveS;
   const chip=fb;
-  let LT=null;try{LT=scopeOf(await ledger())}catch(e){}
+  let LT=null;if(!vm)try{LT=scopeOf(await ledger())}catch(e){}
   const hs=bAll?base:base.filter(t=>t._tg),hClosed=hs.filter(t=>t._est!=null&&DONE.test(t._s)),hSum=hClosed.reduce((a,t)=>a+t._est,0),hOpen=hs.filter(isOpen),hUn=hOpen.reduce((a,t)=>a+(t._est||0),0),dayTot=hSum+hUn;
   const bySrc=m=>{const x=hs.filter(t=>t._src===m&&t._est!=null&&(DONE.test(t._s)||isOpen(t)));return{v:x.reduce((a,t)=>a+t._est,0),n:hs.filter(t=>t._src===m).length}};
   const sg={};base0.forEach(t=>{const r=sg[skey(t)]??={k:skey(t),n:0,w:0,l:0,o:0,v:0};r.n++;if(win(t))r.w++;else if(loss(t))r.l++;else if(isOpen(t))r.o++;if(t._est!=null&&(DONE.test(t._s)||isOpen(t)))r.v+=t._est});
@@ -42,7 +44,7 @@ async function todayView(){
 
   const lim=CFG.capital*CFG.lossPct/100,used=Math.max(0,-hSum),usedPct=lim?Math.min(100,used/lim*100):0;
   const allT=LT?LT.filter(t=>sm(t.strat)&&(bAll?true:tgT(t))).reduce((a,t)=>a+t.inr,0):null,allN=LT?LT.filter(t=>sm(t.strat)&&(bAll?true:tgT(t))).length:0,hW=hs.filter(win).length,hL=hs.filter(loss).length,decided=hW+hL;
-  let h=`<div class="hero"><div class="lbl">${(()=>{const d=n&&n.date;return !d||d===istDate(0)?T('Today','ఈరోజు'):T('Last session','చివరి సెషన్')+' · '+fmtD(d)})()} · ${ui.mkt==='ALL'?T('All markets','అన్ని మార్కెట్లు'):ui.mkt} · ${T('1 lot, estimate','1 లాట్, అంచనా')}</div><div class="big ${cl(dayTot)}">${rs(dayTot)}</div><div class="sub">${(dayTot/CFG.capital*100>=0?'+':'')+(dayTot/CFG.capital*100).toFixed(2)}% ${T('of paper capital','పేపర్ మూలధనంలో')} ₹${f0(CFG.capital)}</div>
+  let h=`<div class="hero"><div class="lbl">${(()=>{const d=n&&n.date;return (vm?'Azure VM · ':'')+(!d||d===istDate(0)?T('Today','ఈరోజు'):T('Last session','చివరి సెషన్')+' · '+fmtD(d))})()} · ${ui.mkt==='ALL'?T('All markets','అన్ని మార్కెట్లు'):ui.mkt} · ${T('1 lot, estimate','1 లాట్, అంచనా')}</div><div class="big ${cl(dayTot)}">${rs(dayTot)}</div><div class="sub">${(dayTot/CFG.capital*100>=0?'+':'')+(dayTot/CFG.capital*100).toFixed(2)}% ${T('of paper capital','పేపర్ మూలధనంలో')} ₹${f0(CFG.capital)}</div>
   ${ui.mkt==='ALL'?`<div class="split"><div><small>NSE · ${bySrc('NSE').n} ${T('trades','ట్రేడ్లు')}</small><b class="${cl(bySrc('NSE').v)}">${rs(bySrc('NSE').v)}</b></div><div><small>MCX · ${bySrc('MCX').n} ${T('trades','ట్రేడ్లు')}</small><b class="${cl(bySrc('MCX').v)}">${rs(bySrc('MCX').v)}</b></div></div>`:''}
   <div class="sub" style="margin:2px 0 10px;font-weight:600">${hs.length?`${hs.length} ${T('alerts','అలర్ట్‌లు')} · <span class="pos">${hW} ${T('won','గెలుపు')}</span> · <span class="neg">${hL} SL</span> · ${hOpen.length} ${T('running','నడుస్తున్నవి')}`:T('No alerts yet today.','ఈరోజు ఇంకా అలర్ట్‌లు లేవు.')}</div>
   <div class="row3"><span>${T('Win rate today','ఈరోజు గెలుపు రేటు')}<b>${decided?Math.round(100*hW/decided)+'%':'—'}</b></span><span>${T('Won / SL hit','గెలుపు / SL')}<b><span class="pos">${hW}</span> / <span class="neg">${hL}</span></b></span><span>${T('Open now','ఇప్పుడు ఓపెన్')}<b>${hOpen.length}</b></span></div>
@@ -62,7 +64,7 @@ async function todayView(){
   /* live-price strip: WebSocket feed (prices.json, ~4 s) when fresh, else the scanner's own MCX prices (1-5 min old) */
   SPOTM=(m&&m.s.spot)||null;SPOTN=null;try{const fs=n&&n.s.flow_snap;if(fs){SPOTN={};for(const k of Object.keys(fs)){const a=fs[k];const l=Array.isArray(a)&&a[a.length-1];if(l&&l.spot!=null&&l.t!=null){const hh=String(Math.floor(l.t/60)).padStart(2,'0'),mi=String(l.t%60).padStart(2,'0');const pc=n.s.spot_prev&&n.s.spot_prev[k];SPOTN[k]={ltp:l.spot,chg:pc?+((l.spot-pc)/pc*100).toFixed(2):null,t:n.date+'T'+hh+':'+mi+':00+05:30'}}}}}catch(x){SPOTN=null}h=`<div id="lv"></div>`+h;setTimeout(lvPaint,0);
   PK.strat={title:T('Choose strategy','స్ట్రాటజీ ఎంచుకోండి'),sortable:true,items:padK([pkItem('all',T('All strategies','అన్ని స్ట్రాటజీలు'),null,sgl.reduce((a,r)=>a+r.v,0)),...sgl.map(r=>pkItem(r.k,nm(r.k),r.n,r.v))])};
-  h=ctlWrap(`<div class="ctl">${mseg()}<div class="crow">${sgl.length>1||ui.strat!=='all'?stratChip():''}${ctlChip(`data-f="basis:${ui.basis==='tg'?'all':'tg'}"`,'✈ '+T('Telegram only','టెలిగ్రామ్ మాత్రమే'),ui.basis==='tg')}</div><div class="crow"><span class="cl">${T('Status','స్థితి')}</span>${[['all',T('Any','ఏదైనా'),'',null],['open',T('Open','ఓపెన్'),SIC.live,open],['won',T('Won','గెలుపు'),SIC.t2,win],['half','T1→SL',SIC.half,t=>t._s==='T1_THEN_SL'],['lost',T('SL hit','SL హిట్'),SIC.sl,loss]].map(([v,l,ic,fn])=>ctlChip(`data-f="st:${v}"`,`${ic}${l}${fn?' '+base.filter(t=>(bAll||t._tg)&&fn(t)).length:''}`,ui.st===v)).join('')}</div></div>`,[mktName(),stratName(),ui.st!=='all'?{open:T('Open','ఓపెన్'),won:T('Won','గెలుపు'),lost:T('SL hit','SL హిట్')}[ui.st]:null,ui.basis==='tg'?'✈ Telegram':null])+h;
+  h=ctlWrap(`<div class="ctl">${mseg()}<div class="crow">${sgl.length>1||ui.strat!=='all'?stratChip():''}${vm?'':ctlChip(`data-f="basis:${ui.basis==='tg'?'all':'tg'}"`,'✈ '+T('Telegram only','టెలిగ్రామ్ మాత్రమే'),ui.basis==='tg')}}</div><div class="crow"><span class="cl">${T('Status','స్థితి')}</span>${[['all',T('Any','ఏదైనా'),'',null],['open',T('Open','ఓపెన్'),SIC.live,open],['won',T('Won','గెలుపు'),SIC.t2,win],['half','T1→SL',SIC.half,t=>t._s==='T1_THEN_SL'],['lost',T('SL hit','SL హిట్'),SIC.sl,loss]].map(([v,l,ic,fn])=>ctlChip(`data-f="st:${v}"`,`${ic}${l}${fn?' '+base.filter(t=>(bAll||t._tg)&&fn(t)).length:''}`,ui.st===v)).join('')}</div></div>`,[mktName(),stratName(),ui.st!=='all'?{open:T('Open','ఓపెన్'),won:T('Won','గెలుపు'),lost:T('SL hit','SL హిట్')}[ui.st]:null,!vm&&ui.basis==='tg'?'✈ Telegram':null])+h;
   /* end-of-day summary: shown per market once that market is closed and nothing is still running (Telegram no longer carries live alerts) */
   h+=[['NSE',!nOpen],['MCX',!mOpen]].filter(([k,c])=>c&&base.some(t=>t._src===k)&&!base.some(t=>t._src===k&&open(t))).map(([k])=>{
     const L=base.filter(t=>t._src===k),n=re=>L.filter(t=>re.test(t._s)).length,p=L.filter(t=>DONE.test(t._s)&&t._est!=null).reduce((a,t)=>a+t._est,0),ne=L.filter(t=>t._s==='NOT_ENTERED'),gr=ne.filter(t=>t.ghost_view&&t.ghost_view.result==='T1_FIRST').length;
@@ -82,7 +84,7 @@ async function todayView(){
     <div><small>Alerted</small><b>${hhmm(t.alert_time)}</b></div><div><small>Entered</small><b>${hhmm(t.actual_entry_time)}</b></div><div><small>T1 hit</small><b>${t.t1_hit_time?hhmm(t.t1_hit_time):'—'}</b></div><div><small>Closed</small><b>${hhmm(t.t2_hit_time||t.sl_hit_time)}</b></div><div><small>Lot size</small><b>${lot??'—'}</b></div><div><small>Reward : risk</small><b>${rr?rr.toFixed(1)+' : 1':'—'}</b></div>
     <div><small>Volume</small><b>${esc(t.entry_volume??'—')}</b></div><div><small>Open interest</small><b>${esc(t.entry_oi??'—')}</b></div><div><small>Trigger level</small><b>${esc(t.level_name||'—')}</b></div><div><small>Spot</small><b>${esc(t.spot_price??'—')}</b></div><div><small>Expiry</small><b>${esc(t.expiry||'—')}</b></div><div><small>P&amp;L basis</small><b>${DONE.test(t._s)?'Simulated':isOpen(t)?'Unrealized':'None'}</b></div><div><small>Trade id</small><b style="font-size:11px">${esc(t.display_label||t.trade_id)}</b></div></div></details>
     </details>`}).join('')||'<div class="empty">No trades match these filters.</div>')+'</div>';
-  view.innerHTML=h;
+  view.innerHTML=h+(vm?vmAlertsHtml(vmj):'');
 }
 /* ---- live price strip ---- */
 let SPOTM=null,SPOTN=null,LIVEP=null;

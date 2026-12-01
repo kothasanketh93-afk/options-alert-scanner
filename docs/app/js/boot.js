@@ -1,4 +1,4 @@
-let started=false;function start(){if(started)return;started=true;lkIfOn();bannerSync();$('#gate').hidden=true;render().finally(()=>{fastBoot=false});pollAlerts();setInterval(()=>{if(mktLive()&&(!document.hidden||alertsOn))pollAlerts()},45000);setInterval(()=>{if(mktLive()&&tab=='today')lvPoll()},5000);setInterval(()=>{if(mktLive()&&tab=='today'&&!document.hidden&&!document.querySelector('details[open]'))render()},60000)}
+let started=false;function start(){if(started)return;started=true;lkIfOn();bannerSync();$('#gate').hidden=true;render().finally(()=>{fastBoot=false});pollAlerts();setInterval(()=>{if(mktLive()&&(!document.hidden||alertsOn))pollAlerts()},45000);setInterval(()=>{if(mktLive()&&tab=='today')lvPoll()},5000);setInterval(()=>{if(mktLive()&&(tab=='today'||tab=='vm')&&!document.hidden&&(window.__vmFresh=true)&&!document.querySelector('details[open]'))render()},60000)}
 /* pull-to-refresh: candle-radar indicator. Pull down at the top; ring fills, release past the mark to reload this tab's data. */
 (function(){let y0=null,dy=0,busy=false,el=null,TH=84;
   const C=2*Math.PI*15;
