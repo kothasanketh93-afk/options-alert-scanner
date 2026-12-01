@@ -35,7 +35,7 @@ async function exportCsv(kind){const rows=(await ledger()).slice().sort((a,b)=>(
 /* ---------- App updates card: the web part is always the latest; only the APK shell needs a manual install ---------- */
 const inApk=()=>{const C=window.Capacitor;return !!(C&&C.isNativePlatform&&C.isNativePlatform())};
 async function updSync(){const el=$('#upd');if(!el)return;let j=null;try{j=await fetch('/download/version',{cache:'no-store'}).then(r=>r.ok?r.json():null)}catch(e){}
-  const ui=$('#updin');if(ui&&inApk()&&window.Capacitor.registerPlugin)ui.hidden=false;
+  const ui=$('#updin');if(ui&&inApk()&&window.Capacitor.isPluginAvailable&&window.Capacitor.isPluginAvailable('ApkInstaller'))ui.hidden=false;
   if(!j||!j.uploaded){el.textContent=T('Screens and data update by themselves. Could not check the APK just now.','స్క్రీన్లు, డేటా వాటంతట అవే అప్‌డేట్ అవుతాయి. APK ను ఇప్పుడు తనిఖీ చేయలేకపోయాం.');return}
   let seen=null;try{seen=localStorage.getItem('apkSeen')}catch(e){}
   const d=new Date(j.uploaded),ds=d.toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}),isNew=!seen||seen<j.uploaded;

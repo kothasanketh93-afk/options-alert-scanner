@@ -37,11 +37,7 @@ jobs:
           npx @capacitor/assets generate --android --assetPath assets
           npx cap sync android
           mkdir -p android/app/src/main/res/raw && cp sounds/knock.wav android/app/src/main/res/raw/knock.wav
-          # in-app updater: native plugin + permission + unique versionCode per build
-          cp native/*.java android/app/src/main/java/com/sanketh/optionsscanner/
-          sed -i 's#<application#<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application#' android/app/src/main/AndroidManifest.xml
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/" android/app/build.gradle
-          grep -n "REQUEST_INSTALL\|fileprovider" android/app/src/main/AndroidManifest.xml; grep -n versionCode android/app/build.gradle
       - name: Add Firebase config (push) if the secret exists
         env:
           GS: ${{ secrets.GOOGLE_SERVICES_JSON }}
