@@ -209,6 +209,11 @@ body.noscroll{overflow:hidden}#sheet{position:fixed;inset:0;z-index:100}.sh-bd{p
 .sh-s{display:flex;gap:6px;align-items:center;padding:4px 16px 10px;overflow-x:auto;white-space:nowrap;border-bottom:1px solid var(--line)}.sh-s small{color:var(--mut);font-weight:650;text-transform:uppercase;font-size:11px;margin-right:2px}.sh-s button{font:inherit;font-size:12.5px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;flex:none}.sh-s button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
 .sh-l{overflow:auto;padding:6px 10px 18px}.pr{display:grid;grid-template-columns:1fr auto 22px;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;color:var(--fg);background:transparent;border:0;border-bottom:1px solid var(--line);padding:12px 6px;cursor:pointer}.pr .pn{font-size:14.5px;font-weight:600;line-height:1.25}.pr small{display:block;font-weight:450;font-size:11.5px;color:var(--mut);margin-top:2px}.pr b{font-size:14px}.pr em{font-style:normal;color:var(--acc);font-weight:700}.pr[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 10%,transparent);border-radius:10px}.fbtn{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;font-weight:650;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--acc);cursor:pointer;flex:none}.fbtn .cnt{background:var(--acc);color:#fff;border-radius:999px;font-size:11px;min-width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
 .sh-h span{display:flex;align-items:center;gap:6px}
+#lock{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;align-items:center;justify-content:center}#lock[hidden]{display:none}
+#lock .lk{width:min(300px,86vw);text-align:center}#lock h2{margin:0 0 4px;font-size:19px}#lock small{display:block;min-height:18px;color:var(--mut);margin-bottom:14px}
+#lock .lkd{display:flex;gap:10px;justify-content:center;margin-bottom:18px}#lock .lkd i{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--mut)}#lock .lkd i.on{background:var(--fg);border-color:var(--fg)}
+#lock .lkp{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}#lock .lkp button{height:58px;border-radius:16px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font-size:22px}
+#lock .lk.bad .lkd{animation:lkb .3s}@keyframes lkb{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 .edu{display:flex;gap:6px;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px 10px!important;font-size:11px!important;line-height:1.3!important;margin:0 0 8px!important;border-radius:999px!important}
 .px{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-top:6px;font-size:12.5px;color:var(--mut)}.px b{color:var(--fg);font-weight:650}.px small{margin-left:auto;font-size:11px}
 .ctl{display:flex;flex-direction:column;gap:8px;margin:0 0 12px}
@@ -330,12 +335,13 @@ body{background-image:radial-gradient(1200px 400px at 85% -120px,color-mix(in sr
 </style></head><body>
 <div id="gate" hidden><form id="login" autocomplete="on"><h2 style="margin:0;font-size:19px">Options Scanner</h2><small>Sign in to view</small>
 <input id="u" name="username" autocomplete="username" placeholder="Username" autocapitalize="none"><input id="p" name="password" type="password" autocomplete="current-password" placeholder="Password"><button>Sign in</button><small id="lerr" class="err"></small></form></div>
+<div id="lock" hidden role="dialog" aria-modal="true" aria-label="App lock"><div class="lk"><h2>Options Scanner</h2><small id="lkm">Enter PIN</small><div class="lkd" id="lkd"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="lkp" id="lkp"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="x" aria-label="Clear">⌫</button><button data-k="0">0</button><button data-k="ok" aria-label="Unlock">✓</button></div></div></div>
 <div id="toasts" aria-live="polite"></div>
 <div class="wrap">
 <header><div class="top"><div class="brand"><svg viewBox="0 0 108 108" aria-hidden="true"><defs><radialGradient id="lgb" cx=".35" cy=".25" r="1"><stop offset="0" stop-color="#18233a"/><stop offset="1" stop-color="#080b12"/></radialGradient></defs><rect width="108" height="108" rx="24" fill="url(#lgb)"/><g transform="translate(54 54) scale(1.4) translate(-54 -54)"><defs><linearGradient id="lgs" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#3ee0a8" stop-opacity="0"/><stop offset="1" stop-color="#3ee0a8" stop-opacity=".38"/></linearGradient><filter id="lgg"><feGaussianBlur stdDeviation="1.6"/></filter></defs><g fill="none" stroke="#2a3a52" stroke-width="1.2"><circle cx="54" cy="54" r="26"/><circle cx="54" cy="54" r="17"/></g><path d="M54 54 L54 26 A28 28 0 0 1 80 44 Z" fill="url(#lgs)"/><line x1="54" y1="54" x2="54" y2="26" stroke="#3ee0a8" stroke-width="1.6" stroke-linecap="round"/><g stroke-linecap="round"><line x1="39" y1="44" x2="39" y2="70" stroke="#f0707e" stroke-width="2.4"/><rect x="34.5" y="50" width="9" height="14" rx="2" fill="#f0707e"/><line x1="54" y1="34" x2="54" y2="74" stroke="#3ee0a8" stroke-width="2.4"/><rect x="49.5" y="40" width="9" height="26" rx="2" fill="#3ee0a8"/><line x1="69" y1="40" x2="69" y2="68" stroke="#f2b24b" stroke-width="2.4"/><rect x="64.5" y="46" width="9" height="16" rx="2" fill="#f2b24b"/></g></g></svg><h1>Options Scanner</h1></div></div>
 <div class="sub2"><span id="clock" class="clk">—</span><span id="stamp" class="offb"></span></div><div class="mkw" id="mkbar" hidden></div></header>
 <div id="hb" role="alert" hidden></div>
-<div class="edu"><b>⚠ Education only</b> · paper trades, not advice</div>
+<div class="edu" id="edu"><b>⚠ Education only</b> · paper trades, not advice</div>
 <main id="view"><div class="skel"></div><div class="skel"></div><div class="skel"></div></main>
 </div>
 <nav class="tabs" aria-label="Sections">
@@ -853,6 +859,8 @@ async function settingsView(){const te=lang==='te',L=CFG.lots;
   <div class="set"><h4>${T('Which strategies alert me','ఏ స్ట్రాటజీల అలర్ట్‌లు కావాలి')}</h4><p>${T('Tap to switch a strategy on or off for the in-app alerts (new trade, target, stop-loss).','యాప్‌లో అలర్ట్‌లు (కొత్త ట్రేడ్, టార్గెట్, స్టాప్‌లాస్) కావలసిన స్ట్రాటజీలను నొక్కి ఆన్/ఆఫ్ చేయండి.')}${getAS()===null?' '+T('Now showing the default set.','ప్రస్తుతం డిఫాల్ట్ సెట్ చూపిస్తున్నాం.'):''}</p>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${BASES().map(k=>`<button class="chip" data-as="${k}" aria-pressed="${asOn(k)}" style="padding:6px 10px;border-radius:16px">${esc(nm(k))}</button>`).join('')}</div>
     <div style="display:flex;gap:8px"><button class="btn" data-asall="1">${T('All on','అన్నీ ఆన్')}</button><button class="btn" data-asall="0">${T('All off','అన్నీ ఆఫ్')}</button><button class="btn" data-asall="d">${T('Default','డిఫాల్ట్')}</button></div></div>
+  <div class="set"><h4>${T('App lock','యాప్ లాక్')}</h4><p>${T('A PIN asks for itself when you open the app or return after a minute away. It keeps casual hands off this device; it is not bank-grade protection.','యాప్ తెరిచినప్పుడు లేదా నిమిషం తర్వాత తిరిగి వచ్చినప్పుడు PIN అడుగుతుంది. సాధారణంగా ఇతరులు చూడకుండా ఆపుతుంది; బ్యాంక్ స్థాయి భద్రత కాదు.')}</p><div class="seg2">${pinGet()?`<button class="btn" data-pin="set">${T('Change PIN','PIN మార్చు')}</button><button class="btn danger" data-pin="off">${T('Turn off','ఆఫ్')}</button>`:`<button class="btn" data-pin="set">${T('Set a PIN','PIN పెట్టు')}</button>`}</div></div>
+  <div class="set"><h4>${T('Export','ఎక్స్‌పోర్ట్')}</h4><p>${T('All recorded paper trades (NSE and MCX) as a spreadsheet file, for your own records.','నమోదైన అన్ని పేపర్ ట్రేడ్లు (NSE, MCX) స్ప్రెడ్‌షీట్ ఫైల్‌గా.')}</p><div class="seg2"><button class="btn" data-csv="all">${T('Download trades (CSV)','ట్రేడ్లు డౌన్‌లోడ్ (CSV)')}</button></div></div>
   <div class="set"><h4>${T('Data and account','డేటా మరియు ఖాతా')}</h4><p>${T('Settings are stored only on this device.','సెట్టింగ్స్ ఈ పరికరంలో మాత్రమే నిల్వ అవుతాయి.')}</p><div class="seg2"><button class="btn" data-refresh>${T('Refresh data now','డేటా ఇప్పుడే రిఫ్రెష్')}</button><button class="btn" data-clear-cache>${T('Clear saved data','సేవ్ చేసిన డేటా తొలగించు')}</button><button class="btn danger" data-logout>${T('Log out','లాగ్ అవుట్')}</button></div></div>
   <div class="set"><h4>${T('About','గురించి')}</h4><p>${T('Options Scanner dashboard v3.2. Scanner trades are paper (shadow) only. Real broker orders are locked until you unlock them yourself. For education, not advice. Data comes from the scanner’s state files and trade ledger.','ఆప్షన్స్ స్కానర్ డాష్‌బోర్డ్ v2. పేపర్ (షాడో) ట్రేడ్లు మాత్రమే; నిజమైన ఆర్డర్లు పెట్టదు. విద్య కోసం, సలహా కాదు. స్కానర్ స్టేట్ ఫైల్స్ మరియు ట్రేడ్ లెడ్జర్ నుండి డేటా వస్తుంది.')}</p></div>`}
 /* ---------- shell ---------- */
@@ -1091,7 +1099,41 @@ async function derive(u,p){const k=await crypto.subtle.importKey('raw',new TextE
 
 /* polling only while a market can be live (IST Mon-Fri 09:00-23:45); one load still happens at start */
 const mktLive=()=>{const i=new Date(Date.now()+5.5*36e5),w=i.getUTCDay(),m=i.getUTCHours()*60+i.getUTCMinutes();return w>0&&w<6&&m>=540&&m<=1425+20};
-let started=false;function start(){if(started)return;started=true;$('#gate').hidden=true;render().finally(()=>{fastBoot=false});pollAlerts();setInterval(()=>{if(mktLive()&&(!document.hidden||alertsOn))pollAlerts()},45000);setInterval(()=>{if(mktLive()&&tab=='today')lvPoll()},5000);setInterval(()=>{if(mktLive()&&tab=='today'&&!document.hidden&&!document.querySelector('details[open]'))render()},60000)}
+
+/* ---------- App lock (PIN on this device) + order-state banner + CSV export. UI-only; no scanner change. ---------- */
+const PINK='pin1',pinGet=()=>{try{return JSON.parse(localStorage.getItem(PINK)||'null')}catch(e){return null}};
+async function pinHash(p,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:Uint8Array.from(salt.match(/../g).map(x=>parseInt(x,16))),iterations:150000},k,256))}
+async function pinSet(p){const salt=hex(crypto.getRandomValues(new Uint8Array(16)));localStorage.setItem(PINK,JSON.stringify({s:salt,h:await pinHash(p,salt)}))}
+let lkBuf='',lkFail=0,lkWait=0,lkAt=0,lkMode='unlock',lkNew='',lkDone=null;
+const lkShow=(mode,msg,done)=>{lkMode=mode;lkBuf='';lkNew='';lkDone=done||null;const L=$('#lock');L.hidden=false;lkDraw(msg||T('Enter PIN','PIN నమోదు చేయండి'))};
+function lkDraw(msg){$('#lkm').textContent=msg;[...$('#lkd').children].forEach((d,i)=>d.classList.toggle('on',i<lkBuf.length))}
+async function lkOk(){if(lkBuf.length<4)return;
+  if(lkMode==='unlock'){const now=Date.now();if(now<lkWait){lkBuf='';return lkDraw(T('Wait '+Math.ceil((lkWait-now)/1000)+'s','ఆగండి '+Math.ceil((lkWait-now)/1000)+'సె'))}
+    const p=pinGet();if(p&&await pinHash(lkBuf,p.s)===p.h){lkFail=0;lkBuf='';$('#lock').hidden=true;return}
+    lkFail++;lkBuf='';const lk=$('#lock .lk');lk.classList.add('bad');setTimeout(()=>lk.classList.remove('bad'),350);if(lkFail>=5){lkWait=Date.now()+30000*(lkFail-4);return lkDraw(T('Too many tries. Wait 30s','చాలా తప్పులు. 30సె ఆగండి'))}lkDraw(T('Wrong PIN','తప్పు PIN'));return}
+  if(lkMode==='new'){lkNew=lkBuf;lkBuf='';lkMode='confirm';return lkDraw(T('Repeat the PIN','PIN మళ్ళీ నమోదు'))}
+  if(lkMode==='confirm'){if(lkBuf!==lkNew){lkBuf='';lkMode='new';return lkDraw(T('Did not match. New PIN (4-6 digits)','సరిపోలలేదు. కొత్త PIN (4-6 అంకెలు)'))}
+    await pinSet(lkBuf);$('#lock').hidden=true;toast(T('App lock on','యాప్ లాక్ ఆన్'),'');if(lkDone)lkDone();return}
+  if(lkMode==='verify'){const p=pinGet();if(p&&await pinHash(lkBuf,p.s)===p.h){$('#lock').hidden=true;if(lkDone)lkDone();return}lkBuf='';lkDraw(T('Wrong PIN','తప్పు PIN'))}}
+$('#lkp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;
+  if(k==='x')lkBuf=lkBuf.slice(0,-1);else if(k==='ok')return lkOk();else if(lkBuf.length<6)lkBuf+=k;lkDraw($('#lkm').textContent);if(lkBuf.length===6)lkOk()});
+const lkIfOn=()=>{if(pinGet()&&!started0)lkShow('unlock')};let started0=false;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)lkAt=Date.now();else if(pinGet()&&lkAt&&Date.now()-lkAt>60000&&$('#lock').hidden)lkShow('unlock')});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pin],[data-csv]');if(!b)return;
+  if(b.dataset.csv!==undefined)return exportCsv(b.dataset.csv);
+  const a=b.dataset.pin;if(a==='set')lkShow('new',T('New PIN (4-6 digits)','కొత్త PIN (4-6 అంకెలు)'),()=>render());
+  if(a==='off')lkShow('verify',T('Enter PIN to turn off','ఆఫ్ చేయడానికి PIN'),()=>{try{localStorage.removeItem(PINK)}catch(x){}toast(T('App lock off','యాప్ లాక్ ఆఫ్'),'');render()})});
+async function bannerSync(){const el=$('#edu');if(!el)return;try{const j=await fetch('/broker/status',{cache:'no-store'}).then(r=>r.ok?r.json():null);
+  if(j&&j.liveOrders)el.innerHTML='<b>🔴 '+T('Live orders UNLOCKED','లైవ్ ఆర్డర్లు అన్‌లాక్')+'</b> · '+T('real money, not paper','నిజమైన డబ్బు, పేపర్ కాదు');
+  else if(j)el.innerHTML='<b>🔒 '+T('Orders locked','ఆర్డర్లు లాక్')+'</b> · '+T('paper trades, not advice','పేపర్ ట్రేడ్లు, సలహా కాదు')}catch(e){}}
+async function exportCsv(kind){const rows=(await ledger()).slice().sort((a,b)=>(a.date+a.at).localeCompare(b.date+b.at));
+  const q=v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const H=['date','market','alert_time','source','engine','strategy','symbol','direction','strike','status','net_inr_1lot','realistic_net_inr_1lot'];
+  const out=[H.join(',')].concat(rows.map(t=>[t.date,t.mkt,t.at,t.src,t.eng,t.strat,t.sym,t.dir,t.strike,t.status,t.inr!=null?t.inr.toFixed(0):'',t.real!=null?t.real.toFixed(0):''].map(q).join(','))).join('\n');
+  const name='scanner-trades-'+new Date().toISOString().slice(0,10)+'.csv',blob=new Blob([out],{type:'text/csv'});
+  try{const f=new File([blob],name,{type:'text/csv'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast(T('CSV saved: '+rows.length+' trades','CSV సేవ్: '+rows.length+' ట్రేడ్లు'),'')}
+let started=false;function start(){if(started)return;started=true;lkIfOn();bannerSync();$('#gate').hidden=true;render().finally(()=>{fastBoot=false});pollAlerts();setInterval(()=>{if(mktLive()&&(!document.hidden||alertsOn))pollAlerts()},45000);setInterval(()=>{if(mktLive()&&tab=='today')lvPoll()},5000);setInterval(()=>{if(mktLive()&&tab=='today'&&!document.hidden&&!document.querySelector('details[open]'))render()},60000)}
 /* pull-to-refresh: candle-radar indicator. Pull down at the top; ring fills, release past the mark to reload this tab's data. */
 (function(){let y0=null,dy=0,busy=false,el=null,TH=84;
   const C=2*Math.PI*15;
