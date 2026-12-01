@@ -35,14 +35,24 @@ async function exportCsv(kind){const rows=(await ledger()).slice().sort((a,b)=>(
 /* ---------- App updates card: the web part is always the latest; only the APK shell needs a manual install ---------- */
 const inApk=()=>{const C=window.Capacitor;return !!(C&&C.isNativePlatform&&C.isNativePlatform())};
 async function updSync(){const el=$('#upd');if(!el)return;let j=null;try{j=await fetch('/download/version',{cache:'no-store'}).then(r=>r.ok?r.json():null)}catch(e){}
-  const a=$('#updapk');if(a&&inApk())a.href='intent://'+location.host+'/download#Intent;scheme=https;package=com.android.chrome;end';
+  const ui=$('#updin');if(ui&&inApk()&&window.Capacitor.registerPlugin)ui.hidden=false;const a=$('#updapk');if(a&&inApk())a.href='intent://'+location.host+'/download#Intent;scheme=https;package=com.android.chrome;end';
   if(!j||!j.uploaded){el.textContent=T('Screens and data update by themselves. Could not check the APK just now.','స్క్రీన్లు, డేటా వాటంతట అవే అప్‌డేట్ అవుతాయి. APK ను ఇప్పుడు తనిఖీ చేయలేకపోయాం.');return}
   let seen=null;try{seen=localStorage.getItem('apkSeen')}catch(e){}
   const d=new Date(j.uploaded),ds=d.toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}),isNew=!seen||seen<j.uploaded;
   el.innerHTML=T('Screens and data update by themselves. Only the Android shell needs a manual install. Latest APK: ','స్క్రీన్లు, డేటా వాటంతట అవే అప్‌డేట్ అవుతాయి. Android షెల్ మాత్రమే చేతితో ఇన్‌స్టాల్ చేయాలి. తాజా APK: ')+'<b>'+ds+' IST</b>. '+(seen?(isNew?'<b>'+T('A newer APK is available.','కొత్త APK అందుబాటులో ఉంది.')+'</b>':T('You already fetched this one.','ఇది ఇప్పటికే తీసుకున్నారు.')):T('Fetch it if you have not updated since then.','ఆ తర్వాత అప్‌డేట్ చేయకపోతే తీసుకోండి.'));
   el.dataset.up=j.uploaded}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-upd]');if(!b)return;
+  if(b.dataset.upd==='in'){updInstall(b);return}
   if(b.dataset.upd==='apk'){try{localStorage.setItem('apkSeen',($('#upd')||{dataset:{}}).dataset.up||new Date().toISOString())}catch(x){}return}
   try{Object.keys(localStorage).filter(k=>k.startsWith('c:')).forEach(k=>localStorage.removeItem(k))}catch(x){}
   (async()=>{try{if(window.caches){for(const k of await caches.keys())await caches.delete(k)}}catch(x){}location.reload()})()});
 new MutationObserver(()=>{if($('#upd')&&!$('#upd').dataset.up&&!$('#upd').dataset.busy){$('#upd').dataset.busy='1';updSync().finally(()=>{const u=$('#upd');if(u)delete u.dataset.busy})}}).observe(document.getElementById('view'),{childList:true});
+
+async function updInstall(b){const msg=$('#upd'),keep=b.textContent;b.disabled=true;
+  try{b.textContent=T('Downloading…','డౌన్‌లోడ్…');const r=await fetch('/download/options-scanner.apk',{cache:'no-store'});if(!r.ok||/text\/html/.test(r.headers.get('content-type')||''))throw new Error('login or download failed ('+r.status+')');
+    const blob=await r.blob(),b64=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(',')[1]);f.onerror=no;f.readAsDataURL(blob)});
+    const P=window.Capacitor.registerPlugin('ApkInstaller'),res=await P.install({base64:b64});
+    try{localStorage.setItem('apkSeen',(msg&&msg.dataset.up)||new Date().toISOString())}catch(x){}
+    toast(res.status==='need_permission'?T('Allow "install unknown apps" for this app, then tap Update now again','ఈ యాప్‌కు "unknown apps ఇన్‌స్టాల్" అనుమతి ఇచ్చి, మళ్ళీ Update now నొక్కండి'):T('Tap Install on the next screen','తదుపరి స్క్రీన్‌లో Install నొక్కండి'),'')}
+  catch(e){toast(T('Update failed','అప్‌డేట్ విఫలం'),String(e.message||e).slice(0,120),'bad')}
+  b.disabled=false;b.textContent=keep}
