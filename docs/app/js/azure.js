@@ -7,11 +7,12 @@ async function vmView(){
   const st=t=>String(t.status||''),won=t=>/T[12]_HIT/.test(st(t)),lost=t=>/SL_HIT/.test(st(t)),open=t=>/OPEN|ENTERED|WAIT|PENDING|ACTIVE/.test(st(t))&&!won(t)&&!lost(t);
   const nW=tr.filter(won).length,nL=tr.filter(lost).length,nO=tr.filter(open).length;
   const hh=x=>x?String(x).slice(11,16):'';
-  const IDX=['NIFTY','BANKNIFTY','SENSEX','MIDCPNIFTY'],F={st:ui.vmS||'all',ix:ui.vmX||'ALL',sg:ui.vmG||''},wait=t=>/WAIT|PENDING/.test(st(t));
-  const trF=tr.filter(t=>(F.st==='all'||(F.st==='open'&&open(t))||(F.st==='wait'&&wait(t))||(F.st==='live'&&open(t)&&!wait(t))||(F.st==='won'&&won(t))||(F.st==='sl'&&lost(t)))&&(F.ix==='ALL'||(F.ix==='STK'?!IDX.includes(t.symbol):t.symbol===F.ix))&&(!F.sg||t.strategy===F.sg));
+  const IDX=['NIFTY','BANKNIFTY','SENSEX','MIDCPNIFTY'],F={st:ui.vmS||'all',ix:ui.vmX||'ALL',sg:(ui.vmG||'').split(',').filter(Boolean)},wait=t=>/WAIT|PENDING/.test(st(t));
+  const trF=tr.filter(t=>(F.st==='all'||(F.st==='open'&&open(t))||(F.st==='wait'&&wait(t))||(F.st==='live'&&open(t)&&!wait(t))||(F.st==='won'&&won(t))||(F.st==='sl'&&lost(t)))&&(F.ix==='ALL'||(F.ix==='STK'?!IDX.includes(t.symbol):t.symbol===F.ix))&&(!F.sg.length||F.sg.includes(t.strategy)));
   const chip=(k,v,l,on)=>`<button class="chip" data-vmf="${k}:${esc(v)}" aria-pressed="${on}" style="padding:6px 11px;border-radius:16px;white-space:nowrap">${l}</button>`;
   const fh=`<div class="vm-f" style="display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px">${[['all',T('All','అన్నీ')],['wait',T('Waiting entry','ఎంట్రీ కోసం')],['live',T('Active','యాక్టివ్')],['won',T('Won','గెలుపు')],['sl','SL']].map(([v,l])=>chip('s',v,l,F.st===v)).join('')}</div>
-  <div class="vm-f" style="display:flex;gap:6px;overflow-x:auto;padding:0 0 6px">${[['ALL',T('All indices','అన్ని ఇండెక్స్')],...IDX.map(x=>[x,x]),['STK',T('Stocks','స్టాక్స్')]].map(([v,l])=>chip('x',v,l,F.ix===v)).join('')}${F.sg?chip('g','',esc(nm(F.sg))+' ✕',true):''}</div>`;
+  <div class="vm-f" style="display:flex;gap:6px;overflow-x:auto;padding:0 0 6px">${[['ALL',T('All indices','అన్ని ఇండెక్స్')],...IDX.map(x=>[x,x]),['STK',T('Stocks','స్టాక్స్')]].map(([v,l])=>chip('x',v,l,F.ix===v)).join('')}</div>
+  <div class="vm-f" style="display:flex;gap:6px;overflow-x:auto;padding:0 0 8px;align-items:center"><small class="mut" style="white-space:nowrap">${T('Strategy','స్ట్రాటజీ')}</small>${(()=>{const c={};tr.forEach(t=>{const k=t.strategy||'?';c[k]=(c[k]||0)+1});return Object.keys(c).sort((a,b)=>c[b]-c[a]).map(k=>chip('g',k,esc(nm(k).replace(' (candidate)',' ★'))+' · '+c[k],F.sg.includes(k))).join('')})()}${F.sg.length?chip('c','',T('Clear','క్లియర్')+' ✕',false):''}</div>`;
   let h=`<div class="card" style="padding:12px 14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${T('Azure VM','అజూర్ VM')} · ${M}</b><small class="mut">${j.date||''}${age!=null?' · '+T('updated','అప్‌డేట్')+' '+age+' min':''}</small></div>
   <div class="mut" style="font-size:12.5px;margin-top:4px">${tr.length} ${T('shadow trades','షాడో ట్రేడ్లు')} · <span class="pos">${nW} ${T('won','గెలుపు')}</span> · <span class="neg">${nL} SL</span> · ${nO} ${T('open','ఓపెన్')} · ${al.length} ${T('alerts','అలర్ట్లు')}${run?` · ${T('last run','చివరి రన్')} ${hh(run.start)} ${run.rc===0?'✓':'✗'}`:''}</div></div>`;
   h+=fh;
@@ -25,4 +26,4 @@ async function vmView(){
 
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-vmf]');if(!b)return;const [k,...r]=b.dataset.vmf.split(':'),v=r.join(':');
-  if(k==='s')ui.vmS=v;else if(k==='x')ui.vmX=v;else if(k==='g')ui.vmG=(ui.vmG===v||!v)?'':v;render()});
+  if(k==='s')ui.vmS=v;else if(k==='x')ui.vmX=v;else if(k==='g'){const a=(ui.vmG||'').split(',').filter(Boolean),i=a.indexOf(v);i>=0?a.splice(i,1):a.push(v);ui.vmG=a.join(',')}else if(k==='c')ui.vmG='';render()});
