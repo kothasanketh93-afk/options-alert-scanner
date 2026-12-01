@@ -88,7 +88,7 @@ async function bkTicket(m){
   if(!brkSt){brkSt=brkDemo()?DEMO_ST:await fetch('/broker/status',{cache:'no-store'}).then(r=>r.json()).catch(()=>null)}
   const sts=brkSt;if(!sts)return;bkM=m;const ready=sts.brokers.filter(b=>b.configured),first=(ready[0]||sts.brokers[0]),lot=LOTS[m.sym]||1,prem=m.prem??m.e;
   let sh=$('#sheet');if(sh)sh.remove();sh=document.createElement('div');sh.id='sheet';
-  sh.innerHTML=`<div class="sh-bd" data-bkx="1"></div><div class="sh"><div class="bk-form"><div class="bk-sh-h"><b>${T('Place order','ఆర్డర్ పెట్టు')}</b><button class="bk-x" data-bkx="1" aria-label="${T('Close','మూసివేయి')}">✕</button></div>
+  sh.innerHTML=`<div class="sh-bd" data-bkx="1"></div><div class="sh"><div class="sgrab" data-sdrag><i></i></div><div class="bk-form"><div class="bk-sh-h" data-sdrag><b>${T('Place order','ఆర్డర్ పెట్టు')}</b><button class="bk-x" data-bkx="1" aria-label="${T('Close','మూసివేయి')}">✕</button></div>
   <div class="bk-tk"><div class="bk-nm">${esc(m.sym)} <span class="bk-k">${esc(String(m.strike).replace(/\.0$/,''))} ${esc(m.dir)}</span></div><div class="bk-mt"><span class="bk-pill long">BUY</span><span class="bk-pill">${esc(m.exp||'')}</span><span class="bk-pill">${esc(nm(m.strat))}</span></div>
    <div class="bk-lv"><div><small>${T('Alert price','అలర్ట్ ధర')}</small><b>${prem??'—'}</b></div><div><small>${T('Stop-loss','స్టాప్‌లాస్')}</small><b class="neg">${m.sl??'—'}</b></div><div><small>T1</small><b class="pos">${m.t1??'—'}</b></div><div><small>T2</small><b class="pos">${m.t2??'—'}</b></div></div></div>
   ${ready.length?'':`<div class="bk-err">${T('Connect a broker first (add its secrets).','ముందుగా బ్రోకర్ కనెక్ట్ చేయండి (secrets పెట్టండి).')}</div>`}

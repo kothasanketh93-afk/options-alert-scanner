@@ -29,7 +29,7 @@ function openTrade(m){if(!m)return;const old=$('#tsheet');if(old)old.remove();TS
   const risk=m.e!=null&&m.sl!=null&&m.lot?(m.e-m.sl)*m.lot:null,rew=m.e!=null&&m.t2!=null&&m.lot?(m.t2-m.e)*m.lot:null,rr=risk&&rew?rew/risk:null,cap=m.e!=null&&m.lot?m.e*m.lot:null;
   const kv=(l,v,c)=>`<div><small>${l}</small><b class="${c||''}">${v}</b></div>`;
   const el=document.createElement('div');el.id='tsheet';
-  el.innerHTML=`<div class="tbd" data-tclose></div><div class="tsh" role="dialog" aria-label="${esc(m.sym)} ${esc(m.strike)} ${esc(m.dir)}"><div class="tgrab" data-tdrag><i></i></div>
+  el.innerHTML=`<div class="tbd" data-tclose></div><div class="tsh" role="dialog" aria-label="${esc(m.sym)} ${esc(m.strike)} ${esc(m.dir)}"><div class="tgrab" data-tdrag><i></i></div><div class="tbar" data-tdrag><button class="sh-x" data-tclose aria-label="${T('Close','మూసివేయి')}">✕</button><b>${T('Trade details','ట్రేడ్ వివరాలు')}</b><span></span></div>
   <div class="tin"><div class="th"><div><h2>${esc(m.sym)} ${esc(String(m.strike).replace(/\.0$/,''))} <span class="cp ${m.dir==='CE'?'ce':'pe'}">${esc(m.dir)}</span></h2><div class="tsub">${esc(nm(m.strat))} · ${esc(m.mkt)} · ${esc(fmtD(m.date))}</div></div><span class="pill ${kind}">${esc(lab)}</span></div>
   <div class="tpl"><div><small>${m.fin?T('Result · 1 lot','ఫలితం · 1 లాట్'):T('Right now · 1 lot','ప్రస్తుతం · 1 లాట్')}</small><b class="${cl(m.pnl)}">${m.pnl==null?'—':rs(m.pnl)}</b></div>${m.pct!=null?`<div class="tpc ${cl(m.pct)}">${pct(m.pct)}</div>`:''}</div>
   ${ladder(m)}
@@ -49,10 +49,18 @@ window.addEventListener('popstate',()=>{if($('#tsheet'))closeTrade(true)});
 /* trade sheet: drag the handle/header up to expand, down to shrink, far down to close (3 snap heights) */
 (function(){let y0=null,dy=0,sh=null,h0=0;const H=()=>({half:Math.round(innerHeight*.55),def:Math.min(Math.round(innerHeight*.9),820),full:Math.round(innerHeight*.96)});
   const snapTo=(s,k)=>{const h=H();s.dataset.snap=k;s.style.transition='';s.style.transform='';s.style.height=h[k]+'px'};
-  document.addEventListener('touchstart',e=>{const g=e.target.closest('[data-tdrag],.th');const s=e.target.closest('.tsh');if(g&&s){sh=s;y0=e.touches[0].clientY;dy=0;h0=s.getBoundingClientRect().height;s.style.transition='none'}},{passive:true});
+  document.addEventListener('touchstart',e=>{const g=e.target.closest('[data-tdrag],.th');if(e.target.closest('button'))return;const s=e.target.closest('.tsh');if(g&&s){sh=s;y0=e.touches[0].clientY;dy=0;h0=s.getBoundingClientRect().height;s.style.transition='none'}},{passive:true});
   document.addEventListener('touchmove',e=>{if(y0===null)return;dy=e.touches[0].clientY-y0;const h=H(),nh=Math.max(h.half*.8,Math.min(h.full,h0-dy));sh.style.height=nh+'px';if(h0-dy<h.half*.8)sh.style.transform='translateY('+(h.half*.8-(h0-dy))+'px)'},{passive:true});
   document.addEventListener('touchend',()=>{if(y0===null)return;const s=sh,cur=s.dataset.snap||'def',h=H(),eh=h0-dy;y0=null;
     if(eh<h.half*.8-60){closeTrade();return}
     const order=['half','def','full'],dist=k=>Math.abs(h[k]-eh);let k=order.reduce((a,b)=>dist(b)<dist(a)?b:a);
     if(Math.abs(dy)>40&&k===cur){k=order[Math.max(0,Math.min(2,order.indexOf(cur)+(dy<0?1:-1)))]}
     snapTo(s,k)},{passive:true})})();
+
+/* picker + order-ticket sheets: grab handle / header drags the sheet; pull down to dismiss, pull up to open fully (same feel as the trade sheet) */
+(function(){let y0=null,dy=0,sh=null,t0=0;
+  document.addEventListener('touchstart',e=>{const g=e.target.closest('[data-sdrag]');if(!g||e.target.closest('button'))return;const s=g.closest('#sheet .sh');if(!s)return;sh=s;y0=e.touches[0].clientY;dy=0;t0=Date.now();s.style.animation='none';s.style.transition='none'},{passive:true});
+  document.addEventListener('touchmove',e=>{if(y0===null)return;dy=e.touches[0].clientY-y0;sh.style.transform=dy>0?'translateY('+dy+'px)':'';if(dy<0)sh.style.maxHeight=Math.min(innerHeight*.94,sh.getBoundingClientRect().height-dy)+'px'},{passive:true});
+  document.addEventListener('touchend',()=>{if(y0===null)return;const s=sh,v=dy/Math.max(1,Date.now()-t0);y0=null;
+    if(dy>110||(dy>40&&v>.6)){s.style.transition='transform .2s ease';s.style.transform='translateY(100%)';setTimeout(()=>{const b=s.parentNode.querySelector('.sh-bd');b&&b.click()},190);return}
+    s.style.transition='transform .2s ease';s.style.transform='';if(dy<-40)s.style.maxHeight='94dvh'},{passive:true})})();
