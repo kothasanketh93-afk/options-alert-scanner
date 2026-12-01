@@ -24,11 +24,23 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Restore signing key (keeps updates installable)
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: android-debug-keystore-v1
+      - name: Signing key (kept in private R2 so every build installs as an update over the previous one)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          mkdir -p ~/.android
+          EP="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          if aws s3 cp "s3://${R2_BUCKET}/app/signing/debug.keystore" ~/.android/debug.keystore --endpoint-url "$EP" --only-show-errors; then
+            echo "restored signing key from R2"
+          else
+            echo "::warning::no signing key in R2 yet - creating one (this build needs a one-time uninstall of the old app)"
+            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            aws s3 cp ~/.android/debug.keystore "s3://${R2_BUCKET}/app/signing/debug.keystore" --endpoint-url "$EP" --only-show-errors && echo "signing key saved to R2"
+          fi
       - name: Install Capacitor and add the Android project
         working-directory: android-app
         run: |
