@@ -784,7 +784,7 @@ function toast(title,body,kind){const el=document.createElement('div');el.classN
   el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
   el.querySelector('.tx').onclick=e=>{e.stopPropagation();gone(0)}}
 function notify(title,body,kind){toast(title,body,kind);unread++;document.title='('+unread+') Options Scanner';try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
-  if(alertsOn){beep();try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body,icon:'icon.svg'})}catch(e){}}}
+  if(alertsOn){beep();try{if(window.Notification&&Notification.permission==='granted')(()=>{const nn=new Notification(title,{body,icon:'icon.svg'});nn.onclick=()=>{try{window.focus();nn.close();openFromPush(null)}catch(e){}}})()}catch(e){}}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){unread=0;document.title='Options Scanner'}});
 async function enableAlerts(){try{if(window.Notification&&Notification.permission==='default')await Notification.requestPermission()}catch(e){}beep();toast(T('Alerts on','అలర్ట్‌లు ఆన్'),T('You will hear a beep and see a notification with entry, stop-loss and targets while this app is open.','యాప్ తెరిచి ఉన్నప్పుడు ఎంట్రీ, స్టాప్‌లాస్, టార్గెట్లతో బీప్ మరియు నోటిఫికేషన్ వస్తాయి.'))}
   
@@ -800,6 +800,12 @@ function hbUpdate(n,m){try{const el=$('#hb');if(!el)return;if(stale||bgPending>0
 /* Push-driven fast path: keep the alert's trade, show it immediately and poll every 15 s for 3 min until the mirrored state has it. */
 function pushTrade(n){try{const raw=n&&n.data&&n.data.trade;if(raw){const t=typeof raw==='string'?JSON.parse(raw):raw;if(t&&t.trade_id){let a=[];try{a=JSON.parse(localStorage.getItem('ptr')||'[]')}catch(e){}a=a.filter(x=>x&&x.trade_id!==t.trade_id&&Date.now()-Date.parse(x.alert_time)<864e5);a.push(t);localStorage.setItem('ptr',JSON.stringify(a.slice(-20)))}}
   let k=0;const go=()=>{if(tab=='today'&&!document.hidden)render();pollAlerts();if(++k<12)setTimeout(go,15000)};go()}catch(e){}}
+/* tap on a phone notification (or the in-page one): open the app on Today and show that trade */
+function openFromPush(n){let t=null;try{const raw=n&&n.data&&n.data.trade;if(raw)t=typeof raw==='string'?JSON.parse(raw):raw}catch(e){}
+  if(t&&t.trade_id)pushTrade(n);
+  tab='today';try{localStorage.setItem('v',tab)}catch(e){}try{ui.mkt='NSE';CFG.mkt='NSE'}catch(e){}scrollTo(0,0);render();
+  if(t&&t.trade_id){const m0={...t,status:t.status||'WAITING_ENTRY',_src:'NSE',_live:true};m0._s=m0.status;m0._lot=LOTS[m0.symbol];
+    const tryOpen=k=>{const f=(window._tt||[]).find(x=>x.trade_id===t.trade_id);if(f||k>=3){try{openTrade(adaptToday(f||m0))}catch(e){}}else setTimeout(()=>tryOpen(k+1),600)};setTimeout(()=>tryOpen(0),800)}}
 async function pollAlerts(){try{
   stale=false;const [n,m]=await Promise.all([loadState(''),loadState('mcx/')]);const cur={};hbUpdate(n,m);
   const add=(src,o,live)=>Object.values(o||{}).forEach(t=>{if(!t.trade_id)return;if(asOn(t.strategy))cur[t.trade_id]={st:stat(t),t,src}});
@@ -1121,6 +1127,7 @@ if(/\.pages\.dev$/.test(location.hostname)||saved===HASH.slice(0,16))start();els
     /* App open (foreground): Android does not show the tray notification then, so show the in-app toast + beep + vibrate at once.
        __pushSeen makes the 45 s poll skip its own toast for the same event (it still refreshes its seen-state). */
     await P.addListener('pushNotificationReceived',n=>{try{window.__pushSeen=Date.now();pushTrade(n);const t=(n&&n.title)||'Options Scanner',b=(n&&n.body)||'';notify(t,b,/stop-loss|sl hit|stopped|failed/i.test(t)?'bad':/target|t2|t1/i.test(t)?'ok':'')}catch(e){}});
+    await P.addListener('pushNotificationActionPerformed',a=>{try{openFromPush(a&&a.notification)}catch(e){}});
     await P.register();
   }catch(e){}})();
 })();
