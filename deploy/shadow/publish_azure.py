@@ -13,7 +13,10 @@ HOME = Path(os.environ.get("SHADOW_HOME") or (Path.home() / "scanner_shadow"))
 REPO = os.environ.get("AZURE_PUBLISH_REPO") or os.environ.get("STATE_REPO") or "kothasanketh93-afk/options-scanner-state"
 BRANCH, PATH = "azure", "azure/latest.json"
 KEEP = ("strategy", "symbol", "direction", "strike", "expiry", "moneyness", "status", "alert_time", "alert_premium", "entry_price",
-        "stop_loss", "target_1", "target_2", "last_price", "net_result_pct", "exit_price", "engine", "trade_id")
+        "stop_loss", "target_1", "target_2", "last_price", "net_result_pct", "exit_price", "engine", "trade_id",
+        # v3 (2026-12-02): real entry time/price, high/low between entry and exit, hit times, setup version
+        "actual_entry_time", "tracked_entry_price", "highest_since_entry", "lowest_since_entry", "max_favorable_pct", "max_adverse_pct",
+        "t1_hit_time", "t2_hit_time", "sl_hit_time", "final_status", "setup_version")
 
 
 def _load(p):

@@ -46,3 +46,23 @@ def test_waiting_inside_window_stays_pending():
     t = _trade()
     process_trade_candles(t, [_c("18:50", 110, 112, 108, 111)])
     assert t["status"] == "WAITING_ENTRY"
+
+
+def test_v3_fill_is_limit_at_zone_high_not_candle_close():
+    t = _trade(entry_low=98.0, entry_high=100.0)
+    process_trade_candles(t, [_c("18:50", 105, 106, 99, 91)])          # touches the zone, then closes far below it
+    assert t["status"] == "ACTIVE" and t["tracked_entry_price"] == 100.0
+    assert t["setup_version"].startswith("v3") and t["fill_model"] == "limit_open_or_zone_high"
+
+
+def test_v3_gap_open_below_zone_fills_at_open():
+    t = _trade(entry_low=98.0, entry_high=100.0)
+    process_trade_candles(t, [_c("18:50", 96, 99, 95, 98)])
+    assert t["status"] == "ACTIVE" and t["tracked_entry_price"] == 96
+
+
+def test_v3_fill_at_or_below_stop_is_not_entered():
+    t = _trade(entry_low=98.0, entry_high=100.0, stop_loss=96.0)
+    ev = process_trade_candles(t, [_c("18:50", 95, 99, 94, 97)])
+    assert t["status"] == "NOT_ENTERED" and t["not_entered_reason"] == "GAPPED_THROUGH_SL"
+    assert [e["type"] for e in ev] == ["NOT_ENTERED"]

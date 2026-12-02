@@ -239,6 +239,11 @@ def get_recent_underlying_candles(instrument_key: str, interval: str, count: int
             _underlying_candle_failure_cache.set(cache_key, exc)
             raise
         _underlying_candle_cache.set(cache_key, candles)
+        try:
+            import candle_archive
+            candle_archive.record_underlying(instrument_key, interval, candles)
+        except Exception:
+            pass
     return candles[-count:] if len(candles) > count else candles
 
 
