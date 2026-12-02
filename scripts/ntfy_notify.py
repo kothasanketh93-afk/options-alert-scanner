@@ -50,7 +50,7 @@ def publish(text: str, priority: int = None, tags=None, strategy: str = None) ->
     if not body:
         return False
     first, _, rest = body.partition("\n")
-    title = first[:120] or "LKX"
+    title = first[:120] or "Options Scanner"
     payload = {"topic": topic, "title": title, "message": (rest.strip() or first)[:3500],
                "priority": priority or _priority(title)}
     if tags:

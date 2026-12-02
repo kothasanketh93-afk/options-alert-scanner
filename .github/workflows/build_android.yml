@@ -86,4 +86,4 @@ jobs:
           CH: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           [ -n "$TG" ] && [ -n "$CH" ] || { echo "Telegram secrets missing"; exit 0; }
-          curl -fsS -F "chat_id=$CH" -F "caption=LKX app (APK) - open this file on your phone to install" -F "document=@out/options-scanner.apk" "https://api.telegram.org/bot$TG/sendDocument" >/dev/null && echo sent
+          curl -fsS -F "chat_id=$CH" -F "caption=Options Scanner app (APK) - open this file on your phone to install" -F "document=@out/options-scanner.apk" "https://api.telegram.org/bot$TG/sendDocument" >/dev/null && echo sent
