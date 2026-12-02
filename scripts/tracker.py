@@ -26,7 +26,7 @@ Candle dict shape expected:
 
 from datetime import datetime, timezone, timedelta
 
-from config import ENTRY_VALID_MIN, ENTRY_CANCEL_ON_SL_BREACH, ENTRY_CANCEL_ON_T1_MISSED, MARKET_CLOSE_HHMM, TRAILING_STOP_ENABLED, TRAILING_STOP_TRIGGER_PCT, TRAILING_STOP_LOCK_PCT
+from config import SETUP_VERSION, ENTRY_VALID_MIN, ENTRY_CANCEL_ON_SL_BREACH, ENTRY_CANCEL_ON_T1_MISSED, MARKET_CLOSE_HHMM, TRAILING_STOP_ENABLED, TRAILING_STOP_TRIGGER_PCT, TRAILING_STOP_LOCK_PCT
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -142,7 +142,18 @@ def process_trade_candles(trade: dict, candles: list) -> list:
                 # Use the candle's close as the reference entry price
                 # (a simple, defensible choice — avoids assuming intra-
                 # candle fill price we can't actually observe with OHLC).
-                entry_price = c
+                # v3 (2026-12-02): a resting limit buy at the top of the entry zone fills at min(open, entry_high),
+                # not at the candle's close (the close can be far beyond the zone after a fast move, which put some
+                # entries at or below the stop). A fill at/below the stop is not a trade: cancel it.
+                entry_price = min(o, entry_high)
+                if trade.get("stop_loss") is not None and entry_price <= trade["stop_loss"]:
+                    trade["status"] = "NOT_ENTERED"
+                    trade["not_entered_reason"] = "GAPPED_THROUGH_SL"
+                    trade["last_processed_ts"] = candle["timestamp"]
+                    events.append({"type": "NOT_ENTERED", "trade": trade})
+                    continue
+                trade["setup_version"] = SETUP_VERSION
+                trade["fill_model"] = "limit_open_or_zone_high"
                 trade["status"] = "ACTIVE"
                 trade["actual_entry_time"] = ts.isoformat()
                 trade["tracked_entry_price"] = entry_price

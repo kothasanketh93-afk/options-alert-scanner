@@ -60,6 +60,9 @@ STOP_AFTER_CONSECUTIVE_SL = False  # set False 2026-07-31: testing/validation mo
 # reached) before the fill, is cancelled as NOT_ENTERED and is never entered late.
 # Chosen from alert->entry delay data (95% of fills <= 8 min), not from P&L.
 ENTRY_VALID_MIN = 20
+# 2026-12-02 final tuning batch (owner approved): realistic limit fill, NOT_ENTERED when the fill is at/below SL,
+# per-trade version stamp so older and newer data can be separated. See docs/TRADE_SETUP_SPEC.md.
+SETUP_VERSION = "v3-2026-12-02"
 ENTRY_CANCEL_ON_SL_BREACH = True
 ENTRY_CANCEL_ON_T1_MISSED = True
 TRAILING_STOP_ENABLED = False       # master flag -- off until validated against a few real

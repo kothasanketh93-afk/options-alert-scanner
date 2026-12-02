@@ -43,12 +43,12 @@ decide the one final tuning batch before the freeze resumes. Sources: `scripts/a
 | D6 | Several symbols fire the same direction together (index + stocks) | Today: 12 PEs at 09:30-10:00 | Each symbol is scored independently, so one market move = many correlated trades counted as separate wins/losses |
 | D7 | One notification tag per trade is not unique | (live scanner) | Needs a unique FCM tag per trade |
 
-## 5. Proposed fix batch (ONE versioned change; awaiting the owner's pick)
-- F1 (D1, D2, D3): fill price = a realistic limit fill, `min(open, entry_high)` when the candle touches the zone; if the open is below
-  entry_low, treat as filled at open only if still above SL, otherwise NOT_ENTERED (`GAPPED_THROUGH_SL`). Recompute SL/T1/T2
-  from the actual fill, not the alert premium, or keep them and reject when entry <= SL.
-- F2 (D4): record Nifty/BankNifty direction at signal time on every trade (data only first). Gate later, only if the review shows value.
-- F3 (D5): record signal time bucket; no gate yet.
-- F4 (D6): report results per symbol-day cluster as well (a 12-PE morning counts once for "market was down").
-- F5 (D7): unique FCM tag per trade id.
-Version tag to write into every trade after the change: `setup_version = "v3-2026-12-xx"`, so the review splits old vs new cleanly.
+## 5. Final tuning batch, implemented 2026-12-02 as `setup_version = v3-2026-12-02` (owner approved all)
+- F1 (D1, D2): fill = `min(candle open, entry_high)` (a resting limit buy), not the candle close. A fill at or below the stop is
+  NOT_ENTERED (`GAPPED_THROUGH_SL`). Shared `tracker.py`, so every engine (NSE live, shadows, MCX, VM) gets it.
+- F2 (D4): ledger column `market_aligned` (yes / no / flat = signal direction vs Nifty % change at alert). Data only, no gate.
+- F3 (D5): ledger column `time_bucket` (open_to_10:30 / mid / late). Data only, no gate.
+- F4 (D6): analysis item for the 24 Dec review (cluster same-day same-direction signals); no code.
+- F5 (D7): unique FCM notification tag per message (`scanner-<ms>`), so alerts no longer replace each other.
+- Ledger column `setup_version`: trades without the stamp are `v2` (old fill model). Compare v2 vs v3 only, never mix them.
+Freeze resumes after this batch; the next code change waits for the 24 Dec review.

@@ -110,7 +110,7 @@ def send_one(info: dict, token: str, title: str, body: str, high: bool, strategy
                        "notification": {"title": title, "body": body},
                        "data": {"strategy": base_of(strategy) if strategy else "", **{str(k): str(v) for k, v in (extra or {}).items()}},
                        "android": {"priority": "HIGH" if high else "NORMAL",
-                                   "notification": {"channel_id": CHANNEL_ID, "tag": "scanner"}}}}
+                                   "notification": {"channel_id": CHANNEL_ID, "tag": f"scanner-{int(time.time() * 1000)}"}}}}
     url = f"https://fcm.googleapis.com/v1/projects/{info['project_id']}/messages:send"
     try:
         req = urllib.request.Request(url, data=json.dumps(msg).encode(), method="POST",
