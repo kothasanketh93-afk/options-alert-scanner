@@ -1,4 +1,4 @@
-"""Phone push via Firebase Cloud Messaging for the Options Scanner Android app (added 2026-11-21).
+"""Phone push via Firebase Cloud Messaging for the LKX Android app (added 2026-11-21).
 
 Flow: the app registers its FCM token at /api/push-register (Cloudflare Pages Function, behind Cloudflare Access) which stores
 {token, email, strategies} in the private R2 bucket as push/devices.json. This module (run by the bot) reads that file, applies each
@@ -136,7 +136,7 @@ def publish(text: str, priority: int = None, strategy: str = None, *, devices=No
         if not body_all:
             return 0
         first, _, rest = body_all.partition("\n")
-        title = first[:120] or "Options Scanner"
+        title = first[:120] or "LKX"
         body = (rest.strip() or first)[:1000]
         # 2026-11-23: EVERY trade alert is high priority. Normal-priority FCM messages are deferred by Android Doze while the screen
         # is off (minutes to hours), which made alerts arrive only when the user woke the phone. Alerts are rare and user-selected.

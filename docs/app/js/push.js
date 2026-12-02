@@ -13,7 +13,7 @@
     await P.addListener('registrationError',()=>{});
     /* App open (foreground): Android does not show the tray notification then, so show the in-app toast + beep + vibrate at once.
        __pushSeen makes the 45 s poll skip its own toast for the same event (it still refreshes its seen-state). */
-    await P.addListener('pushNotificationReceived',n=>{try{window.__pushSeen=Date.now();pushTrade(n);const t=(n&&n.title)||'Options Scanner',b=(n&&n.body)||'';notify(t,b,/stop-loss|sl hit|stopped|failed/i.test(t)?'bad':/target|t2|t1/i.test(t)?'ok':'')}catch(e){}});
+    await P.addListener('pushNotificationReceived',n=>{try{window.__pushSeen=Date.now();pushTrade(n);const t=(n&&n.title)||'LKX',b=(n&&n.body)||'';notify(t,b,/stop-loss|sl hit|stopped|failed/i.test(t)?'bad':/target|t2|t1/i.test(t)?'ok':'')}catch(e){}});
     await P.addListener('pushNotificationActionPerformed',a=>{try{openFromPush(a&&a.notification)}catch(e){}});
     await P.register();
   }catch(e){}})();

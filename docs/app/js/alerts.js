@@ -19,9 +19,9 @@ function toast(title,body,kind){const el=document.createElement('div');el.classN
   const end=()=>{if(x0===null)return;const v=Math.abs(dx)/Math.max(1,Date.now()-t0);x0=null;if(Math.abs(dx)>70||v>.6)gone(dx<0?-1:1);else if(dy<-40)gone(0);else{el.style.transition='transform .18s,opacity .18s';el.style.transform='';el.style.opacity='';tm=setTimeout(()=>gone(0),4000);if(!moved)gone(0)}};
   el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
   el.querySelector('.tx').onclick=e=>{e.stopPropagation();gone(0)}}
-function notify(title,body,kind){toast(title,body,kind);unread++;document.title='('+unread+') Options Scanner';try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
+function notify(title,body,kind){toast(title,body,kind);unread++;document.title='('+unread+') LKX';try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
   if(alertsOn){beep();try{if(window.Notification&&Notification.permission==='granted')(()=>{const nn=new Notification(title,{body,icon:'icon-192.png'});nn.onclick=()=>{try{window.focus();nn.close();openFromPush(null)}catch(e){}}})()}catch(e){}}}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){unread=0;document.title='Options Scanner'}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){unread=0;document.title='LKX'}});
 async function enableAlerts(){try{if(window.Notification&&Notification.permission==='default')await Notification.requestPermission()}catch(e){}beep();toast(T('Alerts on','అలర్ట్‌లు ఆన్'),T('You will hear a beep and see a notification with entry, stop-loss and targets while this app is open.','యాప్ తెరిచి ఉన్నప్పుడు ఎంట్రీ, స్టాప్‌లాస్, టార్గెట్లతో బీప్ మరియు నోటిఫికేషన్ వస్తాయి.'))}
   
 const MSG={T2_HIT:['Target 2 hit','ok'],T1_THEN_SL:['T1 hit, then stopped (neutral exit)','warn'],SL_HIT:['Stop-loss hit','bad'],T1_HIT_THEN_EOD:['T1 hit, closed at end of day','ok'],EOD_CLOSED:['Closed at end of day','']};
