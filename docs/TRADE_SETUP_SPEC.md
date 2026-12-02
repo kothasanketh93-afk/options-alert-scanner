@@ -1,0 +1,54 @@
+# Trade setup spec: fib_pivot family + shared trade lifecycle
+
+Written 2026-12-02 from the code (no behaviour changed). Purpose: monitor every trade against the rules and
+decide the one final tuning batch before the freeze resumes. Sources: `scripts/app/engines/fib_pivot/*`,
+`scripts/levels.py`, `scripts/tracker.py`, `scripts/config.py`.
+
+## 1. Signal (fib_pivot_5m; the other variants differ in one thing each)
+1. Underlying candles: 5-minute (baseline `fib_pivot` uses 15-minute). Needs >= 16 candles.
+2. Trend filter: last closed candle close above EMA9 for CE, below EMA9 for PE (variant `_ema20` uses EMA20).
+3. Pivots: daily Fibonacci pivots from the PREVIOUS trading day's H/L/C
+   (P, R1=P+0.382R, R2=P+0.618R, R3=P+1.0R, S1..S3 mirror; R = prev high - prev low).
+4. Trigger: a FRESH close beyond a level: CE `prev_close <= L < close`, PE `prev_close >= L > close`.
+   Nearest qualifying level wins. Direction of the market (Nifty trend) is NOT checked beyond EMA9 on the symbol itself.
+5. Option: ATM strike of the current expiry (variant `_itm1`: one strike ITM; `_retest`: breakout then retest;
+   `_4d`: pivots of the last 4 days).
+6. Gates: liquidity filter (OI, volume, spread) and reward:risk >= 1.5 (T1 distance / SL distance).
+7. Runs every scanner cycle for every symbol in SYMBOLS (indices AND stocks), CE and PE separately.
+   Shadow only: no live alert; the Azure VM and GitHub runs both record it.
+
+## 2. Levels (levels.dynamic_trade_levels, shared by all engines)
+- `premium_atr = ATR(14) of the underlying x |delta|`
+- SL = premium - 1.0 x premium_atr (never below 50% of premium)
+- T1 = premium + 1.5 x premium_atr; T2 = premium + 2.5 x premium_atr
+- If the next pivot level is >= 1 ATR away, T2 is capped at 90% of the premium distance to it and T1 <= 0.7 T2 + 0.3 premium.
+- Entry zone = premium +/- (1% to 5%, scaled by ATR) / 2. All levels come from the ALERT premium.
+
+## 3. Lifecycle (tracker.py, 5-minute candles of the option)
+- WAITING_ENTRY: filled when a candle's range touches the entry zone (`low <= entry_high and high >= entry_low`).
+- Entry price recorded = THAT CANDLE'S CLOSE (not a price inside the zone).
+- Cancelled as NOT_ENTERED if: the stop level traded first, T1 traded first, 20 minutes passed (ENTRY_VALID_MIN), or the market closed.
+- ACTIVE: evaluated from the NEXT candle. SL when `low <= SL`, T1 / T2 when `high >= level`. If SL and a target are touched in the same
+  candle the order is unknowable and the trade is marked AMBIGUOUS (excluded from win/loss). T1 then SL = neutral exit in reports.
+- EOD_CLOSED at market close if nothing hit. `highest_since_entry` / `lowest_since_entry` are tracked until exit.
+
+## 4. Known defects (found in the data; NOT fixed yet)
+| # | Defect | Evidence | Why it happens |
+|---|---|---|---|
+| D1 | Entry price is the touching candle's CLOSE, not a fill inside the zone | 37 of 1,175 entered ledger trades filled >10% away from the alert premium | `tracker.py` sets `tracked_entry_price = c` |
+| D2 | Entry can be at or below SL, so risk is negative and the trade is mis-stated | 11 trades with entry <= SL; 6 "SL_HIT" trades show a profit | SL/T1/T2 are fixed from the alert premium; the close can be far below it (fast drop through the zone) |
+| D3 | (to verify) A candle that touches the zone and keeps running is entered at its close, after the move | 25 trades closed within 2 minutes of entry (cause not yet confirmed) | Fill at close + SL checked next candle |
+| D4 | No market-direction alignment on the signal | Today (down day) PE 7/12 vs earlier up days PE 0-1 wins; 7-day PE 29% win | Only symbol EMA9 is used as trend |
+| D5 | Late-day signals reverse | 14:12 and 15:00 PE trades hit SL on a down day | No time-of-day rule for this strategy |
+| D6 | Several symbols fire the same direction together (index + stocks) | Today: 12 PEs at 09:30-10:00 | Each symbol is scored independently, so one market move = many correlated trades counted as separate wins/losses |
+| D7 | One notification tag per trade is not unique | (live scanner) | Needs a unique FCM tag per trade |
+
+## 5. Proposed fix batch (ONE versioned change; awaiting the owner's pick)
+- F1 (D1, D2, D3): fill price = a realistic limit fill, `min(open, entry_high)` when the candle touches the zone; if the open is below
+  entry_low, treat as filled at open only if still above SL, otherwise NOT_ENTERED (`GAPPED_THROUGH_SL`). Recompute SL/T1/T2
+  from the actual fill, not the alert premium, or keep them and reject when entry <= SL.
+- F2 (D4): record Nifty/BankNifty direction at signal time on every trade (data only first). Gate later, only if the review shows value.
+- F3 (D5): record signal time bucket; no gate yet.
+- F4 (D6): report results per symbol-day cluster as well (a 12-PE morning counts once for "market was down").
+- F5 (D7): unique FCM tag per trade id.
+Version tag to write into every trade after the change: `setup_version = "v3-2026-12-xx"`, so the review splits old vs new cleanly.
