@@ -50,3 +50,41 @@ def flush(path):
         return n
     except Exception:
         return 0
+
+
+_UBUF = {}     # {"instrument_key|interval": {"HH:MM": [o, h, l, c, volume]}}  underlying candles (v3 data capture, 2026-12-02)
+
+
+def record_underlying(instrument_key, interval, candles):
+    """Archive the UNDERLYING candles every strategy read. Lets pivot/EMA/VWAP/gap/candle-size context be recomputed offline for any signal."""
+    try:
+        d = _UBUF.setdefault(f"{instrument_key}|{interval}", {})
+        for c in candles:
+            d[str(c["timestamp"])[11:16]] = [c["open"], c["high"], c["low"], c["close"], c.get("volume")]
+    except Exception:
+        pass
+
+
+def flush_underlying(path):
+    try:
+        if not _UBUF:
+            return 0
+        p = Path(path)
+        data = {}
+        if p.exists():
+            try:
+                with gzip.open(p, "rt", encoding="utf-8") as f:
+                    data = json.load(f)
+            except Exception:
+                data = {}
+        n = 0
+        for key, rows in _UBUF.items():
+            data.setdefault(key, {}).update(rows)
+            n += len(rows)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with gzip.open(p, "wt", encoding="utf-8") as f:
+            json.dump(data, f, separators=(",", ":"))
+        _UBUF.clear()
+        return n
+    except Exception:
+        return 0

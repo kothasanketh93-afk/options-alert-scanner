@@ -9,6 +9,7 @@ It is BEFORE brokerage/STT/slippage. NOT_ENTERED/AMBIGUOUS rows have no result_p
 Trailing-stop moves update stop_loss in place, so SL_HIT after a trail is approximate.
 """
 import csv
+import json
 from datetime import date, datetime
 import io
 from pathlib import Path
@@ -45,7 +46,7 @@ COLUMNS = ["trade_id", "date", "engine", "strategy", "symbol", "direction", "str
            # Alert latency (2026-11-23, latency.py): condition/scan time -> alert actually sent
            "signal_ts", "notified_at", "detect_to_send_sec", "signal_to_send_sec",
            # 2026-12-02 final tuning batch: version stamp + data-only context (market direction match, time of day)
-           "setup_version", "market_aligned", "time_bucket"]
+           "setup_version", "market_aligned", "time_bucket", "days_to_expiry", "ctx"]
 
 
 def result_pct(trade: dict):
@@ -230,6 +231,9 @@ def _row(trade: dict, engine: str, date_str: str) -> dict:
     row["vix_at_alert"] = trade.get("vix_at_alert")
     row["nifty_chg_pct_at_alert"] = trade.get("nifty_chg_pct_at_alert")
     row["setup_version"] = trade.get("setup_version") or "v2"
+    _cx = trade.get("ctx") or {}
+    row["days_to_expiry"] = _cx.get("days_to_expiry")
+    row["ctx"] = json.dumps(_cx, separators=(",", ":")) if _cx else ""
     try:
         _chg = float(trade.get("nifty_chg_pct_at_alert"))
         row["market_aligned"] = "yes" if ((trade.get("direction") == "CE" and _chg > 0) or (trade.get("direction") == "PE" and _chg < 0)) else ("flat" if _chg == 0 else "no")

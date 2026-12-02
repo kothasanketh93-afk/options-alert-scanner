@@ -48,7 +48,7 @@ def _build_setup(strategy, symbol, signal, atr, target_mult, session, wide_prev_
         "strategy": strategy,
         "symbol": symbol, "direction": direction, "moneyness": "ATM",
         "instrument_key": leg["instrument_key"], "strike": atm_strike, "expiry": expiry,
-        "spot_price": spot_price, "alert_premium": premium,
+        "spot_price": spot_price, "alert_premium": premium, "delta": delta,
         "entry_low": zone["entry_low"], "entry_high": zone["entry_high"],
         "stop_loss": lv["stop_loss"], "target_1": lv["target_1"], "target_2": lv["target_2"],
         "grade": "Shadow", "trade_score": 50, "probability_pct": None, "probability_label": "Shadow",

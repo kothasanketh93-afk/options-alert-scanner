@@ -52,3 +52,13 @@ decide the one final tuning batch before the freeze resumes. Sources: `scripts/a
 - F5 (D7): unique FCM notification tag per message (`scanner-<ms>`), so alerts no longer replace each other.
 - Ledger column `setup_version`: trades without the stamp are `v2` (old fill model). Compare v2 vs v3 only, never mix them.
 Freeze resumes after this batch; the next code change waits for the 24 Dec review.
+
+## 6. Data capture added in the same v3 batch (nothing gates a trade)
+- Every trade record carries `ctx` (delta, ATR, EMA9, pivot level name/value, all pivots, days_to_expiry) when the engine supplied them;
+  engines now pass `delta`. Ledger columns `days_to_expiry` and `ctx` (JSON).
+- Underlying (index/stock) candles that strategies read are archived per day at `ledger/underlying/<date>.json.gz`
+  (key `instrument|interval`, rows `HH:MM -> [o,h,l,c,volume]`), next to the existing 1-minute OPTION candle archive
+  `ledger/candles/<date>.json.gz` (already running since 13 Nov, so the premium path of every tracked trade is available).
+  From these, level distance, signal-candle size vs ATR, VWAP side, gap and 15-minute trend can be recomputed offline for any signal.
+- Cluster size (same minute, same direction) is derivable from the ledger; no capture needed.
+- Not built yet: owner's real-trade journal (needs storage + UI).

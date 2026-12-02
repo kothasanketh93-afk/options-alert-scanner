@@ -1,6 +1,7 @@
 """Trade record construction shared by the NSE trader (main.py) and the MCX shadow runner (mcx_main.py)."""
 from datetime import datetime
 
+CTX_KEYS = ("delta", "atr", "ema9", "pivot_level_name", "pivot_level_value", "pivots", "wide_prev_day")
 TERMINAL_STATUSES = {"T2_HIT", "SL_HIT", "NOT_ENTERED", "AMBIGUOUS", "EOD_CLOSED"}
 
 
@@ -87,4 +88,15 @@ def new_trade_record(setup: dict, trade_id: str, alert_dt: datetime, display_lab
         if optional_key in setup:
             trade[optional_key] = setup[optional_key]
 
+    # 2026-12-02 (v3 data capture, nothing here gates a trade): the engine's own context at signal time, kept on the record so the
+    # ledger can tune strategies later. Only keys the engine actually supplied are stored.
+    ctx = {k: setup[k] for k in CTX_KEYS if setup.get(k) is not None}
+    try:
+        exp = str(setup.get("expiry") or "")[:10]
+        if exp:
+            ctx["days_to_expiry"] = (datetime.fromisoformat(exp).date() - alert_dt.date()).days
+    except Exception:
+        pass
+    if ctx:
+        trade["ctx"] = ctx
     return trade

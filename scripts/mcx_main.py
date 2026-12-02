@@ -746,6 +746,7 @@ def main():
     try:
         import candle_archive
         candle_archive.flush(state_mod.STATE_CLONE_DIR / MCX_DIR / "ledger" / "candles" / f"{date_str}.json.gz")
+        candle_archive.flush_underlying(state_mod.STATE_CLONE_DIR / MCX_DIR / "ledger" / "underlying" / f"{date_str}.json.gz")
     except Exception as exc:
         log.error("MCX candle archive failed (%s: %s) -- continuing.", type(exc).__name__, exc)
     try:

@@ -202,7 +202,7 @@ def _score_symbol_direction(symbol: str, direction: str, session: str, variant: 
         "strategy": strategy_name,
         "symbol": symbol, "direction": direction, "moneyness": moneyness,
         "instrument_key": instrument_key, "strike": trade_strike, "expiry": expiry,
-        "spot_price": spot_price, "alert_premium": premium,
+        "spot_price": spot_price, "alert_premium": premium, "delta": delta,
         "entry_low": levels["entry_low"], "entry_high": levels["entry_high"],
         "stop_loss": levels["stop_loss"], "target_1": levels["target_1"], "target_2": levels["target_2"],
         "grade": "Shadow", "trade_score": score,
