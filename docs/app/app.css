@@ -183,7 +183,7 @@ details.t.isopen{border-left:4px solid var(--ok)}details.t.iswait{border-left:4p
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cal div{aspect-ratio:1;border-radius:8px;background:var(--panel2);font-size:10.5px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mut);line-height:1.15}.cal div b{font-size:11px;font-weight:650}.cal .h{aspect-ratio:auto;background:none;font-size:10.5px}.cal .p{color:#fff}@media (max-width:699px){.sub2{font-size:11px;margin-top:4px}.clk{font-size:11.5px}header{padding-bottom:6px}}.tabs button{font-size:10px}.tabs button svg{width:21px;height:21px}
 
 body{background:radial-gradient(1200px 500px at 85% -10%,color-mix(in srgb,var(--acc) 14%,transparent),transparent 60%),radial-gradient(900px 400px at -10% 10%,color-mix(in srgb,#8b5cf6 10%,transparent),transparent 55%),var(--bg);background-attachment:fixed}
-.brand{display:flex;align-items:center;gap:9px;min-width:0}.brand svg{width:30px;height:30px;flex:none;filter:drop-shadow(0 3px 8px rgba(110,168,255,.35))}.brand h1{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}.brand svg,.brand img{width:30px;height:30px;flex:none;filter:drop-shadow(0 3px 8px rgba(110,168,255,.35))}.brand h1{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:color-mix(in srgb,var(--bg) 86%,transparent)!important}
 .live{font-size:11.5px}.card{background:linear-gradient(180deg,var(--panel),color-mix(in srgb,var(--panel) 92%,var(--bg)));border-radius:14px;position:relative;overflow:hidden}.card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--acc);opacity:.55}
 .cp{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:6px;vertical-align:1px}.cp.ce{background:color-mix(in srgb,var(--ok) 20%,transparent);color:var(--ok)}.cp.pe{background:color-mix(in srgb,var(--bad) 20%,transparent);color:var(--bad)}
@@ -255,7 +255,7 @@ html[data-mkt=MCX][data-mkt=MCX]{--acc:#c08a52}
 .mkw .tgl[aria-checked=true] i{transform:translateX(36px)!important}
 @media (max-width:699px){.mkw .tgl{width:68px!important;height:32px!important}}
 /* identity: candle-radar brand */
-.brand svg{width:36px!important;height:36px!important;filter:drop-shadow(0 2px 10px rgba(62,224,168,.25))!important;border-radius:10px}
+.brand svg,.brand img{width:36px!important;height:36px!important;filter:drop-shadow(0 2px 10px rgba(62,224,168,.25))!important;border-radius:10px}
 .brand h1{font-weight:750;letter-spacing:-.3px;background:linear-gradient(90deg,var(--fg),color-mix(in srgb,var(--fg) 60%,var(--ok)));-webkit-background-clip:text;background-clip:text;color:transparent}
 body{background-image:radial-gradient(1200px 400px at 85% -120px,color-mix(in srgb,var(--ok) 7%,transparent),transparent),repeating-linear-gradient(90deg,transparent 0 31px,color-mix(in srgb,var(--line) 28%,transparent) 31px 32px);background-attachment:fixed}
 .sc,.set,.hero{position:relative}

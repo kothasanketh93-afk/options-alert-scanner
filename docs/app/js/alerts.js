@@ -20,7 +20,7 @@ function toast(title,body,kind){const el=document.createElement('div');el.classN
   el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
   el.querySelector('.tx').onclick=e=>{e.stopPropagation();gone(0)}}
 function notify(title,body,kind){toast(title,body,kind);unread++;document.title='('+unread+') Options Scanner';try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
-  if(alertsOn){beep();try{if(window.Notification&&Notification.permission==='granted')(()=>{const nn=new Notification(title,{body,icon:'icon.svg'});nn.onclick=()=>{try{window.focus();nn.close();openFromPush(null)}catch(e){}}})()}catch(e){}}}
+  if(alertsOn){beep();try{if(window.Notification&&Notification.permission==='granted')(()=>{const nn=new Notification(title,{body,icon:'icon-192.png'});nn.onclick=()=>{try{window.focus();nn.close();openFromPush(null)}catch(e){}}})()}catch(e){}}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){unread=0;document.title='Options Scanner'}});
 async function enableAlerts(){try{if(window.Notification&&Notification.permission==='default')await Notification.requestPermission()}catch(e){}beep();toast(T('Alerts on','అలర్ట్‌లు ఆన్'),T('You will hear a beep and see a notification with entry, stop-loss and targets while this app is open.','యాప్ తెరిచి ఉన్నప్పుడు ఎంట్రీ, స్టాప్‌లాస్, టార్గెట్లతో బీప్ మరియు నోటిఫికేషన్ వస్తాయి.'))}
   
