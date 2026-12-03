@@ -44,10 +44,10 @@ function drawMkBar(){const b=$('#mkbar');if(!b)return;
   b.innerHTML=`<button class="lab" data-mkv="NSE" aria-pressed="${m==='NSE'}">NSE<small>${sub.NSE} · ${st('NSE')}</small></button>
     <button class="tgl" data-mkv="${other}" role="switch" aria-checked="${m==='MCX'}" aria-label="${T('Switch between NSE and MCX','NSE మరియు MCX మధ్య మారండి')}"><i></i></button>
     <button class="lab" data-mkv="MCX" aria-pressed="${m==='MCX'}">MCX<small>${sub.MCX} · ${st('MCX')}</small></button>`;
-  if(m==='MCX'&&(tab==='vm'||tab==='brk')){tab=(lastLive&&lastLive!=='vm'&&lastLive!=='brk')?lastLive:'today';try{localStorage.setItem('v',tab)}catch(er){}}
+  if(m==='MCX'&&tab==='brk'){tab=(lastLive&&lastLive!=='vm'&&lastLive!=='brk')?lastLive:'today';try{localStorage.setItem('v',tab)}catch(er){}}
   let sb=$('#srcbar');if(!sb){sb=document.createElement('div');sb.id='srcbar';b.after(sb)}
-  sb.hidden=m==='MCX';
-  sb.innerHTML=`<button data-src="live" aria-pressed="${tab!=='vm'&&tab!=='brk'}">${T('Live scanner','లైవ్ స్కానర్')}</button><button data-src="vm" aria-pressed="${tab==='vm'}">${T('Azure VM','అజూర్ VM')}</button><button data-src="brk" aria-pressed="${tab==='brk'}">⚡ ${T('Trade','ట్రేడ్')}</button>`;
+  sb.hidden=false;
+  sb.innerHTML=`<button data-src="live" aria-pressed="${tab!=='vm'&&tab!=='brk'}">${T('Live scanner','లైవ్ స్కానర్')}</button><button data-src="vm" aria-pressed="${tab==='vm'}">${T('Azure VM','అజూర్ VM')}</button>${m==='MCX'?'':`<button data-src="brk" aria-pressed="${tab==='brk'}">⚡ ${T('Trade','ట్రేడ్')}</button>`}`;
   document.documentElement.dataset.mkt=m;document.title=m+' · LKX'}
 document.addEventListener('click',e=>{const x=e.target.closest('[data-src]');if(!x)return;if(x.dataset.src==='vm'||x.dataset.src==='brk'){if(tab!=='vm'&&tab!=='brk')lastLive=tab;tab=x.dataset.src}else{tab=(lastLive&&lastLive!=='vm'&&lastLive!=='brk')?lastLive:'today'}try{localStorage.setItem('v',tab)}catch(er){}scrollTo(0,0);render()});
 document.addEventListener('click',e=>{const m=e.target.closest('[data-mkv]');if(m){ui.mkt=m.dataset.mkv;ui.sym='ALL';ui.strat='all';ui.ctlOpen=false;CFG.mkt=ui.mkt;saveCfg();try{history.replaceState(null,'','#'+ui.mkt.toLowerCase())}catch(x){}render()}});
