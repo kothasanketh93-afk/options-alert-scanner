@@ -110,6 +110,6 @@ async function insightView(){const EM=effMkt(),all=(await ledger()).filter(t=>t.
   h+=cut('By instrument',t=>t.sym,UNI)+cut('By time of day',sess)+cut('By direction',t=>t.dir==='CE'?'CE (calls)':'PE (puts)')+cut('Expiry day vs other days',t=>t.exp?'Expiry day':'Other days')+cut('By weekday',t=>t.wd||'—',['Monday','Tuesday','Wednesday','Thursday','Friday']);
   const real=sh.filter(t=>t.real!=null);const ideal=real.reduce((a,t)=>a+t.inr,0),rl=real.reduce((a,t)=>a+t.real,0);
   h+=`<h3>Ideal vs realistic fills <small>(coverage ${real.length} of ${sh.length} trades)</small></h3><div class="grid"><div class="card"><small>Ideal fills</small><b class="${cl(ideal)}">${rs(ideal)}</b></div><div class="card"><small>Realistic (spread + slippage)</small><b class="${cl(rl)}">${rs(rl)}</b></div><div class="card"><small>Cost of real fills</small><b class="neg">${rs(rl-ideal)}</b></div></div><p class="note">Shadow trades on index options, ${real.length} with fill estimates. Small samples: treat these cuts as hints, never as rules.</p>`;
-  view.innerHTML=h+'<div id="jr"></div>';journalMount()}
+  view.innerHTML=h}
 
 
