@@ -9,7 +9,7 @@ async function todayView(vmj){
   if(vm){n={date:vmj.date,s:vmState(vmj.nse,(vmj.runs||{}).nse,false)};m=(vmj.mcx&&(vmj.mcx.trades||[]).length)?{date:vmj.date,s:vmState(vmj.mcx,(vmj.runs||{}).mcx,true)}:null}
   else [n,m]=await Promise.all([loadState(''),loadState('mcx/')]);const items=[];
   const add=(src,o,live)=>Object.values(o||{}).forEach(t=>items.push({...t,_src:src,_live:live}));
-  if(n){add('NSE',n.s.trades,!vm);['shadow_trades','fib_pivot_shadow_trades','orb_pivot_shadow_trades','sweep_shadow_trades','rfp_shadow_trades'].forEach(k=>add('NSE',n.s[k],false))}
+  if(n){add('NSE',n.s.trades,!vm);['shadow_trades','fib_pivot_shadow_trades','orb_pivot_shadow_trades','sweep_shadow_trades','rfp_shadow_trades','lab_shadow_trades'].forEach(k=>add('NSE',n.s[k],false))}
   if(m)add('MCX',m.s.mcx_shadow_trades,false);
   /* a push can arrive ~1 min before the state mirror: show its card now (deduped by trade_id once the state has it; only for the entry window) */
   if(!vm)try{const have=new Set(items.map(x=>x.trade_id));JSON.parse(localStorage.getItem('ptr')||'[]').forEach(p=>{if(p&&p.trade_id&&!have.has(p.trade_id)&&Date.now()-Date.parse(p.alert_time)<25*6e4&&String(p.alert_time).slice(0,10)===istDate(0))items.push({...p,status:'WAITING_ENTRY',_src:'NSE',_live:true})})}catch(e){}
