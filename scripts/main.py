@@ -1132,6 +1132,11 @@ def main():
         except Exception as exc:
             log.error("ORB/Pivot shadow step failed (%s: %s) -- continuing with the rest of this run.",
                        type(exc).__name__, exc, exc_info=True)
+        try:
+            create_lab_shadow_candidates(state, now)
+            run_lab_shadow_step(state, now)
+        except Exception as exc:
+            log.error("Lab shadow step failed (%s: %s) -- continuing.", type(exc).__name__, exc, exc_info=True)
 
         try:
             create_rfp_shadow_candidates(state, now)
@@ -1604,6 +1609,55 @@ def run_orb_pivot_shadow_step(state: dict, now: datetime):
         except (BrokerAPIError, TelegramFailure) as exc:
             log.error("ORB/pivot shadow trade %s: tracker step failed (%s: %s) -- retry next run.",
                       trade_id, type(exc).__name__, exc)
+
+
+def create_lab_shadow_candidates(state: dict, now: datetime):
+    """LAB strategies (app/engines/lab/), VM-only paper experiment: state["lab_shadow_trades"], never Telegram.
+    Runs only when env LAB_ENGINES=1. Fresh 5-minute signals only (checked twice per candle), max LAB_MAX_PER_DAY per strategy+symbol, never two open."""
+    if not config.LAB_ENGINES_ENABLED or now.minute % 5 not in (0, 1):
+        return
+    from app.engines.lab import engine as lab_engine
+    trades = state.setdefault("lab_shadow_trades", {})
+    for candidate in lab_engine.detect_all_lab_setups():
+        mine = [t for t in trades.values() if t.get("strategy") == candidate["strategy"] and t["symbol"] == candidate["symbol"]]
+        if (len(mine) >= config.LAB_MAX_PER_DAY or any(t["status"] not in TERMINAL_STATUSES for t in mine)
+                or any(t.get("signal_ts") == candidate.get("signal_ts") for t in mine)):
+            continue
+        key = f"LAB-{candidate['strategy']}-{candidate['symbol']}"
+        seq = state["next_seq"].get(key, 0) + 1
+        state["next_seq"][key] = seq
+        trade_id = f"{key}-{candidate['direction']}-{now.strftime('%Y%m%d-%H%M')}-{seq:02d}"
+        trade = new_trade_record(candidate, trade_id, now, f"Lab {len(trades) + 1}")
+        trade["probability_status"] = "shadow_only"
+        trade["execution_mode"] = "shadow"
+        trade["live_alert_sent"] = False
+        trade["candidate_id"] = f"{candidate['strategy']}:{candidate['symbol']}:{candidate['direction']}:{candidate['strike']}:{candidate['expiry']}"
+        trade["engine"] = "lab"
+        trade["signal_ts"] = candidate.get("signal_ts")
+        trade["lab_signal"] = candidate.get("lab_signal")
+        trades[trade_id] = trade
+        log.info("LAB_SHADOW_CANDIDATE_CREATED trade_id=%s strategy=%s %s %s strike=%s signal=%s", trade_id, trade["strategy"],
+                 trade["symbol"], trade["direction"], trade["strike"], candidate.get("lab_signal"))
+
+
+def run_lab_shadow_step(state: dict, now: datetime):
+    """Tracker step for state["lab_shadow_trades"] (same mechanism as the fib pivot step)."""
+    if not config.LAB_ENGINES_ENABLED:
+        return
+    for trade_id, trade in state.get("lab_shadow_trades", {}).items():
+        if trade["status"] in TERMINAL_STATUSES:
+            continue
+        if not poll_tier.due(trade, now, config.SHADOW_POLL_ALWAYS_FROM_NSE):
+            continue
+        try:
+            candles = market_data.get_1min_candles_since(trade["instrument_key"], trade["last_processed_ts"])
+            poll_tier.mark(trade, now)
+            if not candles:
+                continue
+            for ev in tracker.process_trade_candles(trade, candles):
+                log.info("LAB_SHADOW_%s strategy=%s %s %s strike=%s", ev["type"], trade.get("strategy"), trade["symbol"], trade["direction"], trade["strike"])
+        except (BrokerAPIError, TelegramFailure) as exc:
+            log.error("Lab shadow trade %s: tracker step failed (%s: %s) -- retry next run.", trade_id, type(exc).__name__, exc)
 
 
 def create_rfp_shadow_candidates(state: dict, now: datetime):

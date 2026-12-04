@@ -1575,6 +1575,12 @@ FIB_PIVOT_VARIANTS = (
 
 # --- ORB15 + classic pivot-break SHADOW engines (app/engines/orb_pivot/, added 2026-10-31) ---
 # Shadow-only (never Telegram). Rules come from the 58-month 5m backtest; see that package's docstring.
+# LAB engines (app/engines/lab/): paper-only experiment for the Azure VM. OFF unless env LAB_ENGINES=1 (GitHub scanner never sets it).
+import os as _os_lab
+LAB_ENGINES_ENABLED = _os_lab.environ.get("LAB_ENGINES", "").strip() == "1"
+LAB_ADX_MIN = 20
+LAB_SYMBOLS = ["NIFTY", "BANKNIFTY", "MIDCPNIFTY", "SENSEX"]
+LAB_MAX_PER_DAY = 3     # per strategy + symbol, never two open at once
 ORB_PIVOT_SHADOW_MODE_ENABLED = True
 ORB_PIVOT_CANDLE_INTERVAL = "5minute"
 ORB_PIVOT_CANDLE_FETCH_COUNT = 80
