@@ -1620,7 +1620,7 @@ def create_lab_shadow_candidates(state: dict, now: datetime):
     trades = state.setdefault("lab_shadow_trades", {})
     for candidate in lab_engine.detect_all_lab_setups():
         mine = [t for t in trades.values() if t.get("strategy") == candidate["strategy"] and t["symbol"] == candidate["symbol"]]
-        if (len(mine) >= config.LAB_MAX_PER_DAY or any(t["status"] not in TERMINAL_STATUSES for t in mine)
+        if (len(mine) >= (1 if candidate["strategy"] == "lab_orb_filtered" else config.LAB_MAX_PER_DAY) or any(t["status"] not in TERMINAL_STATUSES for t in mine)
                 or any(t.get("signal_ts") == candidate.get("signal_ts") for t in mine)):
             continue
         key = f"LAB-{candidate['strategy']}-{candidate['symbol']}"

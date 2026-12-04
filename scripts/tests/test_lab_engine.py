@@ -45,3 +45,50 @@ def test_cpr_vwap_breakout_ce(monkeypatch):
     s = lab._signal("lab_cpr_vwap", "CE", cs, daily)
     assert s and s["level_name"] == "CPR_TC"
     assert lab._signal("lab_cpr_vwap", "PE", cs, daily) is None
+
+
+def _ts(i, day="2026-12-04"):
+    m = 9 * 60 + 15 + 5 * i
+    return f"{day}T{m // 60:02d}:{m % 60:02d}:00+05:30"
+
+
+def _series(closes, day="2026-12-04", spread=0.3):
+    return [{"open": x, "high": x + spread, "low": x - spread, "close": x, "volume": None, "timestamp": _ts(i, day)}
+            for i, x in enumerate(closes)]
+
+
+def test_rsi_bounds():
+    assert lab.compute_rsi([100 + i for i in range(30)]) == 100.0
+    assert lab.compute_rsi([100 - i for i in range(30)]) < 1
+    assert lab.compute_rsi([1, 2]) is None
+
+
+def test_donchian_fresh_breakout_only():
+    flat = [100 + (0.2 if i % 2 else -0.2) for i in range(40)]
+    cs = _series(flat + [102.0])
+    s = lab._signal_donchian(cs, "CE")
+    assert s and s["level_name"] == "DONCHIAN_HIGH"
+    assert lab._signal_donchian(cs, "PE") is None
+    cs2 = _series(flat + [102.0, 102.4])          # already broken out one bar ago: not fresh
+    assert lab._signal_donchian(cs2, "CE") is None
+
+
+def test_orb_long_breakout_and_each_filter(monkeypatch):
+    cs = _series([100.0, 100.2, 100.1, 100.3, 101.2], spread=0.5)
+    cs[-1].update(open=100.4, high=101.3, low=100.35)
+    n = len(cs)
+    monkeypatch.setattr(lab, "compute_atr", lambda c, period=14: 0.6)
+    monkeypatch.setattr(lab, "compute_adx", lambda c, period=14: 30 if len(c) == n else 25)
+    monkeypatch.setattr(lab, "compute_rsi", lambda c, period=9: 62.0)
+    daily = [{"high": 101, "low": 99, "close": 100.0}]
+    s1 = lab._signal_orb(cs, "CE", daily)
+    assert s1 and s1["level_name"] == "ORB_HIGH"
+    assert lab._signal_orb(cs, "PE", daily) is None
+    assert lab._signal_orb(cs, "CE", None) is None
+    monkeypatch.setattr(lab, "compute_rsi", lambda c, period=9: 45.0)
+    assert lab._signal_orb(cs, "CE", daily) is None                       # RSI filter
+    monkeypatch.setattr(lab, "compute_rsi", lambda c, period=9: 62.0)
+    monkeypatch.setattr(lab, "compute_adx", lambda c, period=14: 30 if len(c) == n else 35)
+    assert lab._signal_orb(cs, "CE", daily) is None                       # ADX not rising
+    monkeypatch.setattr(lab, "compute_adx", lambda c, period=14: 30 if len(c) == n else 25)
+    assert lab._signal_orb(cs, "CE", [{"high": 110, "low": 99, "close": 95.0}]) is None   # gap +5.3% > 3%

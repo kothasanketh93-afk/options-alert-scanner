@@ -1581,6 +1581,7 @@ LAB_ENGINES_ENABLED = _os_lab.environ.get("LAB_ENGINES", "").strip() == "1"
 LAB_ADX_MIN = 20
 LAB_SYMBOLS = ["NIFTY", "BANKNIFTY", "MIDCPNIFTY", "SENSEX"]
 LAB_MAX_PER_DAY = 3     # per strategy + symbol, never two open at once
+LAB_MAX_PER_DAY_BY_STRATEGY = {"lab_orb_filtered": 1}   # the opening-range idea is one trade a day
 ORB_PIVOT_SHADOW_MODE_ENABLED = True
 ORB_PIVOT_CANDLE_INTERVAL = "5minute"
 ORB_PIVOT_CANDLE_FETCH_COUNT = 80

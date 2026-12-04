@@ -6,6 +6,20 @@ lab_supertrend_adx : Supertrend(10, 3) flips on 5-minute index candles, only whe
 lab_cpr_vwap       : fresh 5-minute close beyond the Central Pivot Range from the previous day (above TC -> CE, below BC -> PE),
                      confirmed by close vs VWAP and EMA9 on the same side and ADX(14) > LAB_ADX_MIN.
                      (Trend-following reading of the 'CPR + VWAP + EMA9 + ADX' idea; the public repo uses it for mean reversion.)
+lab_donchian       : zerobha 'Donchian' channel breakout, 5-minute index candles: close beyond the highest high / lowest low of the previous 30
+                     bars (current bar excluded) by a small buffer, bar range >= 1.0 x ATR(9) ("ignition"), ATR >= 0.03% of price,
+                     entry window 09:30-14:31. Only the signal is copied; exits use the scanner's own SL/T1/T2 (the repo trails 3 x ATR).
+lab_orb_filtered   : zerobha 'ORB' filters on the 09:15-09:30 range: first fresh 5m close outside the range until 10:30, bullish/bearish
+                     candle with body >= 60%, close vs VWAP, RSI(9) > 50 (CE) / < 40 (PE), ADX(9) >= 20 and rising, range between
+                     1.0 and 3.0 x ATR(14), distance from VWAP <= 1.5 x ATR, gap <= 3% and not against a gap larger than 1.5%.
+                     Index candles have no volume, so the repo's volume filters are skipped. One trade per day per index.
+lab_donchian       : (idea from the public 'zerobha' repo) 5-minute close beyond the 30-bar high/low channel (channel excludes the
+                     bar itself and carries over from the previous session), fresh cross only, 09:30-15:00. Buy CE / PE.
+lab_orb_filtered   : (idea from the same repo's ORB) 09:15-09:30 range; first close beyond it with a bullish/bearish candle, close
+                     strength >= 0.6, ADX(9) >= 20 and rising, RSI(9) > 50 (CE) or < 40 (PE), range 1-3 x ATR, gap filter (skip |gap| > 3%,
+                     skip trades against a gap > 1.5%), entry until 10:30, VWAP side when the index carries volume. One trade a day.
+                     Volume filters are skipped because index candles carry no volume; the stock-oriented original uses them.
+Not copies: only the rule outline was taken from those repos, thresholds are their documented defaults where stated.
 """
 import market_data
 from logging_setup import get_logger
@@ -82,6 +96,31 @@ def supertrend_dirs(candles, period=10, mult=3.0):
     return out
 
 
+def compute_rsi(closes, period=9):
+    if len(closes) < period + 2:
+        return None
+    gains = losses = 0.0
+    for i in range(1, period + 1):
+        d = closes[i] - closes[i - 1]
+        gains += max(d, 0); losses += max(-d, 0)
+    ag, al = gains / period, losses / period
+    for i in range(period + 1, len(closes)):
+        d = closes[i] - closes[i - 1]
+        ag = (ag * (period - 1) + max(d, 0)) / period
+        al = (al * (period - 1) + max(-d, 0)) / period
+    return 100.0 if al == 0 else 100 - 100 / (1 + ag / al)
+
+
+def _hhmm(c):
+    ts = str(c.get("timestamp"))
+    return int(ts[11:13]) * 60 + int(ts[14:16])
+
+
+def _same_day(candles):
+    d = str(candles[-1].get("timestamp"))[:10]
+    return [c for c in candles if str(c.get("timestamp"))[:10] == d]
+
+
 def _cpr(prev):
     p = (prev["high"] + prev["low"] + prev["close"]) / 3
     bc = (prev["high"] + prev["low"]) / 2
@@ -89,7 +128,81 @@ def _cpr(prev):
     return {"p": p, "tc": max(tc, bc), "bc": min(tc, bc)}
 
 
+
+def compute_rsi(closes, period=9):
+    if len(closes) < period + 2:
+        return None
+    gains = [max(closes[i] - closes[i - 1], 0.0) for i in range(1, len(closes))]
+    losses = [max(closes[i - 1] - closes[i], 0.0) for i in range(1, len(closes))]
+    ag, al = sum(gains[:period]) / period, sum(losses[:period]) / period
+    for g, l in zip(gains[period:], losses[period:]):
+        ag, al = (ag * (period - 1) + g) / period, (al * (period - 1) + l) / period
+    return 100.0 if al == 0 else 100 - 100 / (1 + ag / al)
+
+
+def _hhmm(c):
+    s = str(c.get("timestamp"))
+    return int(s[11:13]) * 60 + int(s[14:16])
+
+
+def _signal_donchian(candles, direction, lookback=30):
+    if len(candles) < lookback + 3 or not 9 * 60 + 30 <= _hhmm(candles[-1]) <= 15 * 60:
+        return None
+    ch = candles[-lookback - 1:-1]
+    prev_ch = candles[-lookback - 2:-2]
+    hi, lo = max(c["high"] for c in ch), min(c["low"] for c in ch)
+    phi, plo = max(c["high"] for c in prev_ch), min(c["low"] for c in prev_ch)
+    last, prev = candles[-1]["close"], candles[-2]["close"]
+    if direction == "CE" and last > hi and prev <= phi:
+        return {"level_name": "DONCHIAN_HIGH", "level_value": round(hi, 2)}
+    if direction == "PE" and last < lo and prev >= plo:
+        return {"level_name": "DONCHIAN_LOW", "level_value": round(lo, 2)}
+    return None
+
+
+def _signal_orb(candles, direction, daily):
+    day = str(candles[-1].get("timestamp"))[:10]
+    today = [c for c in candles if str(c.get("timestamp"))[:10] == day]
+    if len(today) < 5 or not 9 * 60 + 30 <= _hhmm(today[-1]) <= 10 * 60 + 30 or not daily:
+        return None
+    orc = today[:3]
+    if _hhmm(orc[0]) != 9 * 60 + 15:
+        return None
+    rh, rl = max(c["high"] for c in orc), min(c["low"] for c in orc)
+    atr = compute_atr(candles)
+    if not atr or not (1.0 * atr <= rh - rl <= 3.0 * atr):
+        return None
+    gap = (today[0]["open"] - daily[-1]["close"]) / daily[-1]["close"] * 100
+    if abs(gap) > 3.0 or (direction == "CE" and gap < -1.5) or (direction == "PE" and gap > 1.5):
+        return None
+    c, p = today[-1], today[-2]
+    closes = [x["close"] for x in candles]
+    adx9, adx9_prev = compute_adx(candles, 9), compute_adx(candles[:-1], 9)
+    rsi = compute_rsi(closes, 9)
+    if adx9 is None or adx9_prev is None or rsi is None or adx9 < LAB_ADX_MIN or adx9 <= adx9_prev:
+        return None
+    rng = c["high"] - c["low"]
+    if rng <= 0:
+        return None
+    vwap = compute_vwap(candles[-len(today):]) if all(x.get("volume") for x in today) else None
+    if direction == "CE":
+        ok = (c["close"] > rh >= p["close"] and c["close"] > c["open"] and rsi > 50
+              and (c["close"] - c["low"]) / rng >= 0.6 and (vwap is None or c["close"] > vwap))
+        lvl = ("ORB_HIGH", rh)
+    else:
+        ok = (c["close"] < rl <= p["close"] and c["close"] < c["open"] and rsi < 40
+              and (c["high"] - c["close"]) / rng >= 0.6 and (vwap is None or c["close"] < vwap))
+        lvl = ("ORB_LOW", rl)
+    if not ok:
+        return None
+    return {"adx": round(adx9, 1), "rsi": round(rsi, 1), "gap_pct": round(gap, 2), "level_name": lvl[0], "level_value": round(lvl[1], 2)}
+
+
 def _signal(strategy, direction, candles, daily):
+    if strategy == "lab_donchian":
+        return _signal_donchian(candles, direction)
+    if strategy == "lab_orb_filtered":
+        return _signal_orb(candles, direction, daily)
     closes = [c["close"] for c in candles]
     if strategy == "lab_supertrend_adx":
         dirs = supertrend_dirs(candles)
@@ -101,6 +214,60 @@ def _signal(strategy, direction, candles, daily):
         if adx is None or adx < LAB_ADX_MIN:
             return None
         return {"adx": round(adx, 1), "level_name": "SUPERTREND_FLIP", "level_value": round(candles[-1]["close"], 2)}
+    if strategy == "lab_donchian":
+        n = len(candles)
+        if n < 32 or not 9 * 60 + 30 <= _hhmm(candles[-1]) <= 14 * 60 + 31:
+            return None
+        last = candles[-1]
+        win = candles[-31:-1]
+        hi, lo = max(c["high"] for c in win), min(c["low"] for c in win)
+        atr = compute_atr(candles[-10:], 9)
+        if not atr or last["close"] <= 0 or atr / last["close"] * 100 < 0.03:
+            return None
+        if last["high"] - last["low"] < atr:
+            return None
+        buf = last["close"] * 0.00008
+        if direction == "CE" and last["close"] > hi + buf:
+            return {"level_name": "DONCHIAN_HIGH", "level_value": round(hi, 2), "atr": round(atr, 2)}
+        if direction == "PE" and last["close"] < lo - buf:
+            return {"level_name": "DONCHIAN_LOW", "level_value": round(lo, 2), "atr": round(atr, 2)}
+        return None
+    if strategy == "lab_orb_filtered":
+        day = _same_day(candles)
+        if len(day) < 5 or not daily:
+            return None
+        last, prev = day[-1], day[-2]
+        t = _hhmm(last)
+        if not 9 * 60 + 30 <= t <= 10 * 60 + 30:
+            return None
+        rng = [c for c in day if _hhmm(c) < 9 * 60 + 30]
+        if len(rng) < 3:
+            return None
+        rh, rl = max(c["high"] for c in rng), min(c["low"] for c in rng)
+        atr = compute_atr(candles, 14)
+        adx_now, adx_prev = compute_adx(candles, 9), compute_adx(candles[:-1], 9)
+        rsi = compute_rsi([c["close"] for c in candles], 9)
+        vwap = compute_vwap(candles)
+        if None in (atr, adx_now, adx_prev, rsi) or not atr:
+            return None
+        if adx_now < 20 or adx_now <= adx_prev or not rl < rh:
+            return None
+        if not 1.0 * atr <= rh - rl <= 3.0 * atr:
+            return None
+        pc = daily[-1]["close"]
+        gap = (day[0]["open"] - pc) / pc * 100
+        if abs(gap) > 3.0:
+            return None
+        if vwap is not None and abs(last["close"] - vwap) > 1.5 * atr:
+            return None
+        body = (last["close"] - last["low"]) / (last["high"] - last["low"]) if last["high"] > last["low"] else 0.5
+        if direction == "CE" and last["close"] > rh >= prev["close"] and last["close"] > last["open"] and body >= 0.6 \
+                and rsi > 50 and gap >= -1.5 and (vwap is None or last["close"] > vwap):
+            return {"level_name": "ORB_HIGH", "level_value": round(rh, 2), "adx": round(adx_now, 1), "rsi": round(rsi, 1)}
+        if direction == "PE" and last["close"] < rl <= prev["close"] and last["close"] < last["open"] and (1 - body) >= 0.6 \
+                and rsi < 40 and gap <= 1.5 and (vwap is None or last["close"] < vwap):
+            return {"level_name": "ORB_LOW", "level_value": round(rl, 2), "adx": round(adx_now, 1), "rsi": round(rsi, 1)}
+        return None
     if not daily:
         return None
     cpr = _cpr(daily[-1])
@@ -142,7 +309,7 @@ def _setup(strategy, symbol, direction, session, sig, candles, underlying_key):
     if rr < FIB_PIVOT_MIN_RR:
         return None
     hold = estimated_holding_minutes(atr, abs((lv["target_1"] - premium) / delta))
-    reasons = {"signal": f"{strategy} {sig['level_name']} ADX {sig['adx']}", "risk_reward": f"1:{rr:.1f}"}
+    reasons = {"signal": f"{strategy} {sig['level_name']} ADX {sig.get('adx', '-')}", "risk_reward": f"1:{rr:.1f}"}
     return {
         "strategy": strategy, "symbol": symbol, "direction": direction, "moneyness": "ATM",
         "instrument_key": leg["instrument_key"], "strike": strike, "expiry": expiry,
@@ -161,7 +328,7 @@ def _setup(strategy, symbol, direction, session, sig, candles, underlying_key):
     }
 
 
-STRATEGIES = ("lab_supertrend_adx", "lab_cpr_vwap")
+STRATEGIES = ("lab_supertrend_adx", "lab_cpr_vwap", "lab_donchian", "lab_orb_filtered")
 
 
 def detect_all_lab_setups():
