@@ -28,6 +28,9 @@ test('charges: round trip on Rs 10,000 premium is realistic (~Rs 70-90)', () => 
   const c = PR.charges(100, 100, 100); assert.ok(c.total > 60 && c.total < 100, 'got ' + c.total);
   assert.equal(c.brokerage, 40); assert.equal(c.stt, 15);
 });
+test('charges: SENSEX (BSE) exchange fee is lower than NSE', () => {
+  assert.ok(PR.charges(100, 100, 100, 'SENSEX').exch < PR.charges(100, 100, 100, 'NIFTY').exch); assert.equal(PR.charges(100, 100, 100, 'NIFTY').exch, 7.11);
+});
 test('risk and levels', () => {
   assert.equal(PR.riskOf(100, 85, 100), 1500); assert.equal(PR.riskOf(100, 0, 100), null); assert.equal(PR.riskOf(100, 110, 100), null);
   assert.deepEqual(PR.levels(100, 15, 25), { sl: 85, target: 125 });

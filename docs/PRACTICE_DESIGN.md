@@ -17,7 +17,7 @@ Cloudflare function `/data/*` serves them (allow-list). App tab "Practice" reads
 - Stale-price guard: no entry when `options.json` is older than 20 s or the market is closed.
 - SL is an SL-M: trigger when LTP <= SL, fill at the BID at detection time (not at the SL price), so gaps lose more than the SL,
   exactly like the real BIOCON case. Target is a limit: fills at the target price only if the BID reached it.
-- Charges: Rs20/order brokerage, STT 0.15 % of sell turnover, exchange 0.0355 %/side, SEBI 0.0001 %, stamp 0.003 % buy, GST 18 % on
+- Charges: Rs20/order brokerage, STT 0.15 % of sell turnover, exchange 0.03553 %/side (SENSEX/BSE 0.0325 %), SEBI 0.0001 %, stamp 0.003 % buy, GST 18 % on
   (brokerage + exchange + SEBI). Same assumptions as `scripts/config.py`.
 
 ## SL while the app is closed

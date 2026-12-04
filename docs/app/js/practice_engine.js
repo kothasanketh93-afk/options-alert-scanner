@@ -36,11 +36,11 @@
     return { price: r2((cost / qty) * (1 + sgn * EXTRA_SLIP)), filled: qty, noDepth: false, beyond };
   }
 
-  /* Round-trip charges for an option trade (same assumptions as scripts/config.py): Rs20/order, STT 0.15 % sell, exchange 0.0355 %/side,
+  /* Round-trip charges for an option trade (same assumptions as scripts/config.py): Rs20/order, STT 0.15 % sell, exchange 0.03553 %/side (NSE) or 0.0325 % (BSE: SENSEX),
      SEBI 0.0001 %, stamp 0.003 % buy, GST 18 % on brokerage+exchange+SEBI. */
-  function charges(buyPx, sellPx, qty) {
+  function charges(buyPx, sellPx, qty, sym) {
     const bt = buyPx * qty, st = sellPx * qty, brokerage = 40;
-    const stt = st * 0.0015, exch = (bt + st) * 0.000355, sebi = (bt + st) * 0.000001, stamp = bt * 0.00003;
+    const stt = st * 0.0015, exch = (bt + st) * (sym === 'SENSEX' ? 0.000325 : 0.0003553), sebi = (bt + st) * 0.000001, stamp = bt * 0.00003;
     const gst = (brokerage + exch + sebi) * 0.18;
     return { total: r2(brokerage + stt + exch + sebi + stamp + gst), brokerage, stt: r2(stt), exch: r2(exch), gst: r2(gst), other: r2(sebi + stamp) };
   }
@@ -99,7 +99,7 @@
   }
 
   function closeTrade(pos, px, ts, reason, extraTags) {
-    const c = charges(pos.entry, px, pos.qty), gross = r2((px - pos.entry) * pos.qty);
+    const c = charges(pos.entry, px, pos.qty, pos.sym), gross = r2((px - pos.entry) * pos.qty);
     pos.status = 'CLOSED'; pos.exit = r2(px); pos.exitTs = ts; pos.reason = reason; pos.charges = c.total; pos.gross = gross; pos.net = r2(gross - c.total);
     pos.retPct = r2((px / pos.entry - 1) * 100);
     for (const t of extraTags || []) if (!pos.tags.includes(t)) pos.tags.push(t);
@@ -171,7 +171,7 @@
     const clean = c.filter((t) => !bad(t));
     // SL-discipline what-if: trades where the SL was ignored/removed/widened re-priced at the planned SL (with the same slippage)
     const slBad = (t) => t.tags.some((x) => ['SL-ignored', 'SL-removed', 'SL-widened'].includes(x)) && t.plan && t.plan.sl && t.net < 0;
-    const hypo = r2(sum(c, (t) => slBad(t) ? ((t.plan.sl * (1 - BAR_GAP_SLIP) * (1 - EXTRA_SLIP) - t.entry) * t.qty - charges(t.entry, t.plan.sl, t.qty).total) : t.net));
+    const hypo = r2(sum(c, (t) => slBad(t) ? ((t.plan.sl * (1 - BAR_GAP_SLIP) * (1 - EXTRA_SLIP) - t.entry) * t.qty - charges(t.entry, t.plan.sl, t.qty, t.sym).total) : t.net));
     const tagCount = {};
     c.forEach((t) => t.tags.forEach((x) => { tagCount[x] = (tagCount[x] || 0) + 1; }));
     return { n: c.length, net, gross, charges: ch, winRate: c.length ? Math.round(wins.length / c.length * 100) : 0, avgWin: aw, avgLoss: al,
