@@ -39,6 +39,9 @@ async def main():
         pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
         async def route(r):
             u = r.request.url
+            if '/data/state/' in u and 'mcx' not in u:
+                sig = {'symbol': 'NIFTY', 'direction': 'CE', 'alert_time': (T0 - timedelta(minutes=10)).isoformat()}
+                return await r.fulfill(status=200, body=json.dumps({'date': '2026-12-07', 'trades': [sig], 'alerts': []}), content_type='application/json')
             if '/data/options.json' in u: return await r.fulfill(status=200, body=json.dumps(options_doc()), content_type='application/json')
             if '/data/optbars.json' in u: return await r.fulfill(status=200, body=json.dumps({'t': T0.isoformat(), 'b': {}}), content_type='application/json')
             if u.startswith(base + '/data/') or '/azure/' in u or '/mcx/' in u or '/broker/' in u or '/download/' in u: return await r.fulfill(status=404, body='{}')
@@ -52,12 +55,17 @@ async def main():
         check('Trades' in txt and '0 / 6' in txt, 'day meter shows 0 / 6 trades')
         check(await pg.locator('#pr-strike option').count() == 5, 'strike list has 5 strikes')
         check('Est. fill' in txt and 'Bid' in txt and 'Ask' in txt, 'quote + est. fill shown')
+        check('Virtual account' in txt and '₹50,000' in txt, 'virtual capital shown')
+        check('same direction' in txt, 'scanner alignment shown in ticket')
+        check('Trailing SL' in txt, 'trailing SL option shown')
         # default: ATM = 26000 (spot 26010) CE, 1 lot = 65, ltp 100 -> fill ~ ask 101 * 1.0025
         sel = await pg.input_value('#pr-strike'); check(sel == '26000', f'ATM preselected ({sel})')
         await pg.click('.pr-buy'); await pg.wait_for_timeout(500)
         check(await pg.locator('.pr-pos').count() == 1, 'position opened')
         st = json.loads(await pg.evaluate("localStorage.getItem('prac_v1')"))
         tr = st['trades'][0]; check(tr['status'] == 'OPEN' and 101 < tr['entry'] < 102 and tr['qty'] == 65, f"filled at ask+slip: {tr['entry']} x {tr['qty']}")
+        check('with-scanner' in tr['tags'], f"tagged with-scanner: {tr['tags']}")
+        check(tr['trailPct'] == 15, 'trailing SL on by default')
         check(abs(tr['sl'] - tr['entry'] * 0.85) < 0.02, f"default SL 15% below fill: {tr['sl']}")
         # price gaps far below SL -> auto exit at the bid book, tagged
         STATE['ltp'] = 70.0
@@ -67,6 +75,7 @@ async def main():
         check(tr['exit'] < 70 and tr['net'] < (tr['sl'] - tr['entry']) * tr['qty'], f"gap loss worse than planned SL loss: exit {tr.get('exit')} net {tr.get('net')}")
         check('gap-through-SL' in tr['tags'], 'tagged gap-through-SL')
         txt = await pg.inner_text('#view'); check('Today' in txt and 'All practice trades' in txt and '1 / 6' in txt, 'today list + summary + meter updated')
+        check('Day by day' in txt and '12-07' in txt, 'day-by-day list shown')
         # stale feed blocks entry
         STATE['ltp'] = 100.0; STATE['age'] = 60
         await pg.wait_for_timeout(3600)

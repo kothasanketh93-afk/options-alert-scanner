@@ -5,7 +5,7 @@
   const NO_DEPTH_HALF_SPREAD = 0.005; // when no depth is published: assume 1 % quoted spread -> 0.5 % each side
   const BEYOND_BOOK_STEP = 0.005;   // each extra "visible book" of quantity beyond the 5 levels costs 0.5 % more
   const BAR_GAP_SLIP = 0.0075;      // offline SL replay: SL minus 0.75 % (typical option SL-M slip), worse if the bar low is far below SL
-  const DEFAULT_CFG = { maxTrades: 6, maxLoss: 3000, stopTime: '13:30', maxRisk: 1500, maxLots: 10, staleSec: 20, revengeMin: 10, slPct: 15, tgtPct: 25 };
+  const DEFAULT_CFG = { maxTrades: 6, maxLoss: 3000, stopTime: '13:30', maxRisk: 1500, maxLots: 10, staleSec: 20, revengeMin: 10, slPct: 15, tgtPct: 25, capital: 50000, trailOn: true, trailArm: 30, trailPct: 15, scanMin: 30 };
 
   const r2 = (x) => Math.round(x * 100) / 100;
   const IST = (ms) => { const d = new Date(ms + 5.5 * 36e5); return { y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes(), wd: d.getUTCDay() }; };
@@ -47,6 +47,40 @@
 
   const riskOf = (entry, sl, qty) => (sl > 0 && sl < entry ? r2((entry - sl) * qty) : null);
 
+  /* Virtual account: starting capital + realised net P&L - cost of open positions (premium paid, as for any option buy). */
+  function funds(trades, cfg) {
+    const realised = r2(trades.filter((t) => t.status === 'CLOSED').reduce((s, t) => s + t.net, 0));
+    const openCost = r2(trades.filter((t) => t.status === 'OPEN').reduce((s, t) => s + t.entry * t.qty, 0));
+    const cash = r2(cfg.capital + realised - openCost);
+    return { capital: cfg.capital, realised, openCost, available: cash, equity: r2(cfg.capital + realised) };
+  }
+
+  /* Did a scanner signal on the same index point the same way just before this entry?
+     signals = [{symbol, direction:'CE'|'PE', alert_time}]. 'with' = same direction (and none opposite), 'against' = only opposite,
+     'mixed' = both, 'none' = no signal in the window, null = scanner data unavailable. */
+  function alignment(signals, sym, side, ms, windowMin) {
+    if (!Array.isArray(signals)) return null;
+    let same = 0, opp = 0;
+    for (const x of signals) {
+      if (!x || x.symbol !== sym || (x.direction !== 'CE' && x.direction !== 'PE')) continue;
+      const t = Date.parse(x.alert_time);
+      if (isNaN(t) || t > ms || ms - t > (windowMin || 30) * 60000) continue;
+      if (x.direction === side) same++; else opp++;
+    }
+    return same && !opp ? 'with' : opp && !same ? 'against' : same && opp ? 'mixed' : 'none';
+  }
+
+  /* Per-day roll-up for the day-by-day list. */
+  function dailyStats(trades) {
+    const m = {};
+    for (const t of trades.filter((x) => x.status === 'CLOSED')) {
+      const k = dayKey(t.entryTs), d = m[k] || (m[k] = { day: k, n: 0, net: 0, wins: 0, charges: 0, tagged: 0 });
+      d.n++; d.net = r2(d.net + t.net); d.charges = r2(d.charges + t.charges); if (t.net > 0) d.wins++;
+      if (t.tags.some((x) => ['SL-ignored', 'SL-removed', 'SL-widened', 'revenge', 'overtrade', 'after-limit', 'late', 'rule-override'].includes(x))) d.tagged++;
+    }
+    return Object.values(m).sort((a, b) => (a.day < b.day ? 1 : -1));
+  }
+
   /* Day meter for the discipline panel. trades = closed+open practice trades. */
   function meter(trades, cfg, ms) {
     const day = dayKey(ms), today = trades.filter((t) => dayKey(t.entryTs) === day);
@@ -73,17 +107,21 @@
     if (m.reasons.includes('maxLoss')) block.push('maxLoss');
     if (m.reasons.includes('stopTime')) block.push('stopTime');
     if (draft.lots > cfg.maxLots) block.push('maxLots');
+    if (draft.entry * draft.qty > funds(trades, cfg).available) block.push('funds');
     if (!(draft.sl > 0)) warn.push('noSL');
     const risk = riskOf(draft.entry, draft.sl, draft.qty);
     if (risk != null && risk > cfg.maxRisk) warn.push('bigRisk');
     const last = trades.filter((t) => t.status === 'CLOSED' && dayKey(t.exitTs) === dayKey(ms)).sort((a, b) => b.exitTs - a.exitTs)[0];
     if (last && last.net < 0 && ms - last.exitTs < cfg.revengeMin * 60000 && last.sym === draft.sym) warn.push('revenge');
-    return { block, warn, risk };
+    const info = draft.exp && draft.exp === dayKey(ms) ? ['expiryDay'] : [];
+    return { block, warn, risk, info };
   }
 
   /* Tags frozen on the trade at entry (what the rules said at that moment). */
-  function entryTags(pre, overridden) {
+  function entryTags(pre, overridden, align) {
     const tags = [];
+    if ((pre.info || []).includes('expiryDay')) tags.push('expiry-day');
+    if (align === 'with') tags.push('with-scanner'); else if (align === 'against') tags.push('against-scanner'); else if (align === 'none') tags.push('no-scanner-signal'); else if (align === 'mixed') tags.push('mixed-scanner');
     if (pre.warn.includes('noSL')) tags.push('no-SL');
     if (pre.warn.includes('bigRisk')) tags.push('big-risk');
     if (pre.warn.includes('revenge')) tags.push('revenge');
@@ -95,7 +133,7 @@
     const plan = { sl: o.sl, target: o.target };
     return { id: o.id, sym: o.sym, strike: o.strike, side: o.side, exp: o.exp, key: o.key, lots: o.lots, lot: o.lot, qty: o.qty, entryTs: o.ts,
       entry: o.entry, entryLtp: o.ltp, sl: o.sl || null, target: o.target || null, plan, slLog: [], status: 'OPEN', tags: o.tags || [], note: o.note || '',
-      maxBid: o.entry, minBid: o.entry, lastBid: o.entry, lastTs: o.ts, noDepth: !!o.noDepth, beyond: o.beyond || 0 };
+      maxBid: o.entry, minBid: o.entry, lastBid: o.entry, lastTs: o.ts, noDepth: !!o.noDepth, beyond: o.beyond || 0, trailPct: o.trailPct || 0, trailArm: o.trailArm || 30 };
   }
 
   function closeTrade(pos, px, ts, reason, extraTags) {
@@ -116,9 +154,13 @@
     if (pos.status !== 'OPEN' || !q) return null;
     const bid = q.b != null ? q.b : (q.l != null ? q.l * (1 - NO_DEPTH_HALF_SPREAD) : null);
     if (bid != null) { pos.lastBid = bid; pos.lastTs = ms; pos.maxBid = Math.max(pos.maxBid, bid); pos.minBid = Math.min(pos.minBid, bid); }
+    if (pos.trailPct > 0 && pos.sl && pos.maxBid >= pos.entry * (1 + pos.trailArm / 100)) {        // trailing SL: only ever moves up
+      const ns = r2(pos.maxBid * (1 - pos.trailPct / 100));
+      if (ns > pos.sl) { pos.slLog.push({ kind: 'trail', from: pos.sl, to: ns, ts: ms }); pos.sl = ns; }
+    }
     if (pos.sl && q.l != null && q.l <= pos.sl) {
-      const f = walkBook(q, pos.qty, 'sell');
-      return closeTrade(pos, f.price, ms, 'SL', q.l < pos.sl * 0.97 ? ['gap-through-SL'] : []);
+      const f = walkBook(q, pos.qty, 'sell'), trailed = pos.slLog.some((x) => x.kind === 'trail') && pos.sl > pos.plan.sl;
+      return closeTrade(pos, f.price, ms, trailed ? 'TRAIL' : 'SL', q.l < pos.sl * 0.97 ? ['gap-through-SL'] : []);
     }
     if (pos.target && bid != null && bid >= pos.target) return closeTrade(pos, pos.target, ms, 'TARGET');
     if (squareOffDue(ms)) { const f = walkBook(q, pos.qty, 'sell'); if (f) return closeTrade(pos, f.price, ms, 'EOD'); }
@@ -132,13 +174,15 @@
 
   /* SL edits. Lowering it (widening) or removing it is allowed -- it is what really happens -- but it is logged and tagged. */
   function editSL(pos, newSl, ms) {
-    if (newSl == null || newSl === '' || +newSl <= 0) { if (pos.sl) pos.slLog.push({ kind: 'remove', from: pos.sl, ts: ms }); pos.sl = null; return pos; }
+    if (newSl == null || newSl === '' || +newSl <= 0) { if (pos.sl) pos.slLog.push({ kind: 'remove', from: pos.sl, ts: ms }); pos.sl = null; pos.trailPct = 0; return pos; }
     const v = +newSl;
     if (pos.sl && v < pos.sl) pos.slLog.push({ kind: 'widen', from: pos.sl, to: v, ts: ms });
     else pos.slLog.push({ kind: pos.sl ? 'tighten' : 'set', from: pos.sl, to: v, ts: ms });
     pos.sl = v;
     return pos;
   }
+
+  function setTrail(pos, pct, arm) { pos.trailPct = pct > 0 ? pct : 0; if (arm > 0) pos.trailArm = arm; return pos; }
 
   /* Replay 1-minute bars [[epochMinute, low, high, close],...] for the time the app was closed. Entry minute is skipped (pre-entry low).
      SL first when SL and target fall in the same bar (pessimistic). Returns {closed:pos|null, unverified:bool}. */
@@ -174,7 +218,11 @@
     const hypo = r2(sum(c, (t) => slBad(t) ? ((t.plan.sl * (1 - BAR_GAP_SLIP) * (1 - EXTRA_SLIP) - t.entry) * t.qty - charges(t.entry, t.plan.sl, t.qty, t.sym).total) : t.net));
     const tagCount = {};
     c.forEach((t) => t.tags.forEach((x) => { tagCount[x] = (tagCount[x] || 0) + 1; }));
-    return { n: c.length, net, gross, charges: ch, winRate: c.length ? Math.round(wins.length / c.length * 100) : 0, avgWin: aw, avgLoss: al,
+    const byAlign = {};
+    for (const [tag, key] of [['with-scanner', 'with'], ['against-scanner', 'against'], ['mixed-scanner', 'mixed'], ['no-scanner-signal', 'none']]) {
+      const g = c.filter((t) => t.tags.includes(tag)); if (g.length) byAlign[key] = { n: g.length, net: r2(sum(g, (t) => t.net)), wins: g.filter((t) => t.net > 0).length };
+    }
+    return { byAlign, n: c.length, net, gross, charges: ch, winRate: c.length ? Math.round(wins.length / c.length * 100) : 0, avgWin: aw, avgLoss: al,
       rr: al ? r2(Math.abs(aw / al)) : null, profitFactor: sum(loss, (t) => t.net) ? r2(Math.abs(sum(wins, (t) => t.net) / sum(loss, (t) => t.net))) : null,
       cleanNet: r2(sum(clean, (t) => t.net)), cleanN: clean.length, ruleNet: hypo, tagCount };
   }
@@ -182,6 +230,6 @@
   /* Default SL / target from percentages of the entry price (defaults from the scanner ledger: avg loss -14.7 %, avg win +25.4 %). */
   const levels = (entry, slPct, tgtPct) => ({ sl: r2(entry * (1 - slPct / 100)), target: r2(entry * (1 + tgtPct / 100)) });
 
-  const api = { DEFAULT_CFG, walkBook, charges, riskOf, meter, preEntry, entryTags, newPosition, closeTrade, onTick, manualExit, editSL, replayBars, summary, levels, marketOpen, squareOffDue, dayKey, minsOf, IST };
+  const api = { funds, alignment, dailyStats, setTrail, DEFAULT_CFG, walkBook, charges, riskOf, meter, preEntry, entryTags, newPosition, closeTrade, onTick, manualExit, editSL, replayBars, summary, levels, marketOpen, squareOffDue, dayKey, minsOf, IST };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PR = api;
 })(typeof window !== 'undefined' ? window : globalThis);

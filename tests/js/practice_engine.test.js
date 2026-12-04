@@ -113,3 +113,50 @@ test('summary: net, win rate, tags and the SL-discipline what-if', () => {
 test('market hours', () => {
   assert.ok(PR.marketOpen(at(9, 15))); assert.ok(!PR.marketOpen(at(9, 14))); assert.ok(!PR.marketOpen(at(15, 30))); assert.ok(!PR.marketOpen(Date.UTC(2026, 11, 5, 5, 0)));   // Saturday
 });
+
+test('trailing SL arms after +30% and only moves up; exit reason TRAIL', () => {
+  const p = mk({ trailPct: 15, trailArm: 30, target: null });
+  PR.onTick(p, { l: 120, b: 119, a: 121, d: [] }, at(10, 1)); assert.equal(p.sl, 85, 'not armed below +30%');
+  PR.onTick(p, { l: 140, b: 139, a: 141, d: [] }, at(10, 2)); assert.equal(p.sl, Math.round(139 * 0.85 * 100) / 100);   // 118.15
+  PR.onTick(p, { l: 130, b: 129, a: 131, d: [] }, at(10, 3)); assert.equal(p.sl, 118.15, 'never lowered');
+  assert.equal(p.status, 'OPEN');
+  const c = PR.onTick(p, { l: 118, b: 117, a: 119, d: [] }, at(10, 4));
+  assert.equal(c.reason, 'TRAIL'); assert.ok(c.net > 0, 'locked a profit'); assert.ok(!c.tags.includes('SL-widened'), 'trailing is not widening');
+});
+test('trailing off when SL removed or pct 0; plain SL reason stays SL', () => {
+  const p = mk({ trailPct: 0 }); PR.onTick(p, { l: 150, b: 149, a: 151, d: [] }, at(10, 1)); assert.equal(p.sl, 85);
+  const q = mk({ trailPct: 15 }); PR.editSL(q, null, at(10, 1)); assert.equal(q.trailPct, 0);
+  const r = mk({ trailPct: 15 }); assert.equal(PR.onTick(r, { l: 80, b: 79, a: 81, d: [] }, at(10, 1)).reason, 'SL');
+  PR.setTrail(r, 20, 40); assert.equal(r.trailPct, 20); assert.equal(r.trailArm, 40);
+});
+test('virtual funds: capital + realised - open cost; entry blocked when short', () => {
+  const t = [closed({ ts: at(9, 20), net: -2000 }), mk({ entry: 100, qty: 100 })];       // open cost 10,000
+  const f = PR.funds(t, { capital: 50000 }); assert.equal(f.realised, -2000); assert.equal(f.openCost, 10000); assert.equal(f.available, 38000); assert.equal(f.equity, 48000);
+  const d = { sym: 'NIFTY', lots: 1, qty: 100, entry: 100, sl: 85 };
+  assert.ok(!PR.preEntry(d, [], Object.assign({}, cfg, { capital: 10000 }), at(10, 0), 3).block.includes('funds'));
+  assert.ok(PR.preEntry(d, [], Object.assign({}, cfg, { capital: 9999 }), at(10, 0), 3).block.includes('funds'));
+});
+test('expiry day is flagged as info (no override needed) and tagged', () => {
+  const d = { sym: 'NIFTY', lots: 1, qty: 100, entry: 100, sl: 85, exp: '2026-12-07' };
+  const pre = PR.preEntry(d, [], cfg, at(10, 0), 3); assert.deepEqual(pre.info, ['expiryDay']); assert.deepEqual(pre.block, []); assert.deepEqual(pre.warn, []);
+  assert.deepEqual(PR.entryTags(pre, false), ['expiry-day']);
+  assert.deepEqual(PR.preEntry(Object.assign({}, d, { exp: '2026-12-08' }), [], cfg, at(10, 0), 3).info, []);
+});
+test('scanner alignment: with / against / mixed / none / unavailable', () => {
+  const iso = (hh, mm) => new Date(at(hh, mm)).toISOString();
+  const sig = [{ symbol: 'NIFTY', direction: 'CE', alert_time: iso(9, 50) }, { symbol: 'SENSEX', direction: 'PE', alert_time: iso(9, 55) }];
+  assert.equal(PR.alignment(sig, 'NIFTY', 'CE', at(10, 0)), 'with');
+  assert.equal(PR.alignment(sig, 'NIFTY', 'PE', at(10, 0)), 'against');
+  assert.equal(PR.alignment(sig.concat([{ symbol: 'NIFTY', direction: 'PE', alert_time: iso(9, 58) }]), 'NIFTY', 'CE', at(10, 0)), 'mixed');
+  assert.equal(PR.alignment(sig, 'BANKNIFTY', 'CE', at(10, 0)), 'none');
+  assert.equal(PR.alignment(sig, 'NIFTY', 'CE', at(10, 40)), 'none', 'signal older than the 30 min window');
+  assert.equal(PR.alignment(sig, 'NIFTY', 'CE', at(9, 40)), 'none', 'signal after the entry does not count');
+  assert.equal(PR.alignment(null, 'NIFTY', 'CE', at(10, 0)), null);
+  assert.deepEqual(PR.entryTags({ block: [], warn: [], info: [] }, false, 'against'), ['against-scanner']);
+});
+test('dailyStats and summary byAlign', () => {
+  const a = closed({ ts: at(9, 20), net: 500, tags: ['with-scanner'] }), b = closed({ ts: at(9, 50), net: -900, tags: ['against-scanner', 'revenge'] });
+  const c = closed({ ts: at(9, 20) - 86400000, entryTs: at(9, 20) - 86400000, net: 200, tags: [] });
+  const d = PR.dailyStats([a, b, c]); assert.equal(d.length, 2); assert.equal(d[0].n, 2); assert.equal(d[0].net, -400); assert.equal(d[0].wins, 1); assert.equal(d[0].tagged, 1);
+  const s = PR.summary([a, b]); assert.equal(s.byAlign.with.net, 500); assert.equal(s.byAlign.against.n, 1); assert.equal(s.byAlign.with.wins, 1);
+});

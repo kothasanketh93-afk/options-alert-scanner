@@ -39,3 +39,11 @@ localStorage on the device (`prac_v1`), CSV export. Nothing leaves the device.
 - python: strike/expiry resolution, depth parsing, bars, recentering (`scripts/tests/test_price_stream.py`)
 - node: fill walk, charges, SL/target/gap, offline replay, tags, day meter (`tests/js/practice_engine.test.js`)
 - browser smoke: Practice tab renders, buy -> position -> exit with mocked feed (`tests/e2e/app_smoke.py`)
+
+## Added after reviewing openbull / openalgo / OptionsPilot (2026-12-04)
+- Trailing SL (OptionsPilot idea, our own rules): arms at +30 % of entry (bid), trails 15 % below the peak bid, only moves up, exit reason `TRAIL`.
+- Virtual capital (default Rs50,000): available = capital + realised net - premium of open positions; an order that does not fit is a hard block.
+- Expiry-day entries are tagged `expiry-day` (info only, no override needed).
+- Day-by-day list (net, wins/trades, number of rule-tagged trades) and a "vs the scanner" breakdown: each entry is tagged with-/against-/mixed-/no-scanner
+  from any scanner trade on the same index within the last 30 min (state/<date>.json), because direction agreement is the biggest edge in the ledger.
+- SENSEX uses the BSE exchange charge (0.0325 %), from openalgo's charge table.
