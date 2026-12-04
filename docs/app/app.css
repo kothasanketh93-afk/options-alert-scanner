@@ -331,3 +331,15 @@ body{background-image:radial-gradient(1200px 400px at 85% -120px,color-mix(in sr
 .tbar .sh-x{width:40px;height:40px;border:0;background:transparent;color:var(--fg);font-size:20px;border-radius:50%}.tbar .sh-x:active{background:var(--line)}
 
 .cal .p{cursor:pointer}.cal .p.sel{outline:2px solid var(--accent,#f97316);outline-offset:-2px}.daysum{margin:8px 0;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.daysum .dsh{display:flex;justify-content:space-between;margin-bottom:8px}
+/* Practice tab */
+.pr-h{font-size:13px;color:var(--mut);margin:14px 2px 6px;font-weight:600}
+.pr-meter{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pr-m{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center}.pr-m small{display:block;font-size:10.5px;color:var(--mut)}.pr-m b{font-size:14px}
+.pr-m.warn{border-color:color-mix(in srgb,var(--warn) 60%,var(--line))}.pr-m.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--panel))}.warnc{color:var(--warn)}
+.pr-seg{display:flex;gap:6px}.pr-seg button{flex:1;font:inherit;font-size:12.5px;padding:8px 4px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--mut);cursor:pointer}
+.pr-seg button[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 18%,var(--panel));color:var(--fg);border-color:var(--acc);font-weight:600}
+.pr-seg button.ce[aria-pressed=true]{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,var(--panel))}.pr-seg button.pe[aria-pressed=true]{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 16%,var(--panel))}
+.pr-fill{margin-top:8px;font-size:13px;line-height:1.7}
+.pr-buy{width:100%;margin-top:10px;padding:13px;border:0;border-radius:12px;background:var(--acc);color:#fff;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+.pr-b{font:inherit;font-size:12.5px;padding:7px 11px;border-radius:9px;border:1px solid var(--line);background:var(--bg2);color:var(--fg);cursor:pointer}.pr-b.exit{border-color:color-mix(in srgb,var(--bad) 55%,var(--line));color:var(--bad)}
+.pr-bad{border-color:var(--bad)}.pr-pos,.pr-row{margin-top:8px}
+.prtoast{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:50;background:var(--panel2);border:1px solid var(--acc);border-radius:12px;padding:11px 13px;font-weight:600;box-shadow:0 6px 24px #0006}
