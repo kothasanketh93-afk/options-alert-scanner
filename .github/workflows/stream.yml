@@ -10,11 +10,11 @@ on:
         description: 'How long to stream (default 350)'
         required: false
         default: '350'
-  # Enable after the first manual run works and UPSTOX_ANALYTICS_TOKEN is set (uncomment):
-  # schedule:
-  #   - cron: '25 3 * * 1-5'    # 08:55 IST
-  #   - cron: '40 9 * * 1-5'    # 15:10 IST
-  #   - cron: '25 15 * * 1-5'   # 20:55 IST
+  # Mon-Fri, back to back: 08:55-14:45, 14:40-20:30 (queues ~5 min behind the first), 20:30-23:35 IST. Enabled 2026-12-05 after a manual run worked.
+  schedule:
+    - cron: '25 3 * * 1-5'    # 08:55 IST
+    - cron: '10 9 * * 1-5'    # 14:40 IST
+    - cron: '0 15 * * 1-5'    # 20:30 IST
 
 permissions:
   contents: read
@@ -41,4 +41,4 @@ jobs:
           AWS_DEFAULT_REGION: auto
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
-        run: python scripts/price_stream.py --minutes "${{ github.event.inputs.minutes || '350' }}"
+        run: python scripts/price_stream.py --minutes "${{ github.event.inputs.minutes || (github.event.schedule == '0 15 * * 1-5' && '185') || '350' }}"
