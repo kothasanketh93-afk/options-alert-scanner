@@ -121,3 +121,19 @@ def test_build_options_doc():
     n = doc["u"]["NIFTY"]
     assert n["exp"] == "2026-12-08" and n["lot"] == 65 and n["spot"] == 26010
     assert list(n["s"]) == ["26000"] and n["s"]["26000"]["CE"]["k"] == "k1"      # strikes without quotes are left out
+
+
+def test_async_upload_never_overlaps_same_file(monkeypatch):
+    import threading, time as _t
+    calls, gate = [], threading.Event()
+
+    def slow(path):
+        calls.append(path)
+        gate.wait(2)
+    monkeypatch.setattr(ps, "r2_upload", slow)
+    ps._UPLOADING.clear()
+    ps.r2_upload_async("/tmp/a.json"); ps.r2_upload_async("/tmp/a.json"); ps.r2_upload_async("/tmp/b.json")
+    _t.sleep(0.2)
+    assert sorted(calls) == ["/tmp/a.json", "/tmp/b.json"]         # second a.json skipped while the first is still uploading
+    gate.set(); _t.sleep(0.2)
+    assert not ps._UPLOADING

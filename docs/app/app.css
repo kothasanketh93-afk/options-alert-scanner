@@ -345,3 +345,12 @@ body{background-image:radial-gradient(1200px 400px at 85% -120px,color-mix(in sr
 .prtoast{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:50;background:var(--panel2);border:1px solid var(--acc);border-radius:12px;padding:11px 13px;font-weight:600;box-shadow:0 6px 24px #0006}
 .pr-ck{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--mut);margin-top:10px}.pr-ck input{margin-top:2px}
 .pr-day{display:flex;gap:8px;align-items:center;padding:5px 0;font-size:13px}.pr-dbar{flex:1;height:8px;background:var(--bg2);border-radius:99px;overflow:hidden}.pr-dbar i{display:block;height:100%;border-radius:99px}.pr-dbar i.g{background:var(--ok)}.pr-dbar i.r{background:var(--bad)}
+/* Practice: stop the layout moving when live numbers change width */
+#view .pr-tk,#view .pr-pos,#view .pr-meter,#pr-feed,.pr-fill,.pr-px{font-variant-numeric:tabular-nums}
+#pr-q{min-height:236px}#pr-feed{min-height:22px}
+#pr-q .bk-trio{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}#pr-q .bk-trio b{white-space:nowrap;font-size:17px}
+.pr-fill{margin-top:8px}.pr-l1{font-size:14px;min-height:22px}.pr-l1 b{font-size:19px}.pr-note{font-size:12px;min-height:18px}
+.pr-lv{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px;margin-top:4px}.pr-lv small{display:block;font-size:11px;color:var(--mut);white-space:nowrap}.pr-lv b{font-size:17px;white-space:nowrap}
+.pr-row2{display:grid;grid-template-columns:1fr 112px;align-items:baseline;gap:8px;margin:4px 0}.pr-net{font-size:20px;text-align:right;white-space:nowrap}
+.pr-px{display:grid;grid-template-columns:1fr 1fr 64px;gap:8px;font-size:13px;margin-top:6px}.pr-px span:last-child{text-align:right}
+.pr-dyn{min-height:84px}.pr-m b{white-space:nowrap}

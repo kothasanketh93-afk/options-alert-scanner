@@ -251,6 +251,29 @@ def write_doc(doc: dict, path: str, upload) -> None:
     upload(path)
 
 
+_UPLOADING: set = set()
+_POOL = None
+
+
+def r2_upload_async(path: str) -> None:
+    """Upload in a background thread so a slow `aws s3 cp` never delays the next snapshot. At most one upload per file is in flight; if the
+    previous one is still running the new snapshot is skipped (the next one is newer anyway)."""
+    global _POOL
+    from concurrent.futures import ThreadPoolExecutor
+    if _POOL is None:
+        _POOL = ThreadPoolExecutor(max_workers=3)
+    if path in _UPLOADING:
+        return
+    _UPLOADING.add(path)
+
+    def run():
+        try:
+            r2_upload(path)
+        finally:
+            _UPLOADING.discard(path)
+    _POOL.submit(run)
+
+
 def r2_upload(path: str) -> None:
     acct, bucket = os.environ.get("R2_ACCOUNT_ID"), os.environ.get("R2_BUCKET")
     if not (acct and bucket):
@@ -269,7 +292,7 @@ def feed_url(token: str) -> str:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--minutes", type=int, default=350)
-    ap.add_argument("--every", type=float, default=4.0)
+    ap.add_argument("--every", type=float, default=2.0)
     args = ap.parse_args()
     token = os.environ.get("UPSTOX_ANALYTICS_TOKEN")
     if not token:
@@ -353,14 +376,14 @@ def main():
             break
         time.sleep(args.every)
         if prices:
-            write_snapshot(dict(prices), "/tmp/prices.json", r2_upload)
+            write_snapshot(dict(prices), "/tmp/prices.json", r2_upload_async)
             try:
                 refresh_options(now)
                 if opt["quotes"]:
-                    write_doc(build_options_doc(opt["meta"], dict(opt["quotes"]), dict(prices), now), "/tmp/options.json", r2_upload)
+                    write_doc(build_options_doc(opt["meta"], dict(opt["quotes"]), dict(prices), now), "/tmp/options.json", r2_upload_async)
                     if time.time() - last_bars[0] >= 60:
                         last_bars[0] = time.time()
-                        write_doc(opt["bars"].to_doc(now), "/tmp/optbars.json", r2_upload)
+                        write_doc(opt["bars"].to_doc(now), "/tmp/optbars.json", r2_upload_async)
             except Exception as exc:                 # practice data must never break the spot strip
                 print("options publish failed:", exc, flush=True)
     print("stream finished", flush=True)

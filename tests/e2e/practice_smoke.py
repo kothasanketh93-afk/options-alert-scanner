@@ -60,6 +60,17 @@ async def main():
         check('Trailing SL' in txt, 'trailing SL option shown')
         # default: ATM = 26000 (spot 26010) CE, 1 lot = 65, ltp 100 -> fill ~ ask 101 * 1.0025
         sel = await pg.input_value('#pr-strike'); check(sel == '26000', f'ATM preselected ({sel})')
+        # layout must not move when live numbers change width (the reported 'UI moves' bug)
+        async def geom():
+            return await pg.evaluate("[...document.querySelectorAll('#pr-q,.pr-buy,details.how,#pr-meter,#pr-feed')].map(e=>[e.className||e.id,Math.round(e.getBoundingClientRect().top+scrollY),Math.round(e.getBoundingClientRect().height)])")
+        await pg.fill('[data-pr="lots"]', '10'); await pg.wait_for_timeout(300)
+        STATE['ltp'] = 100.0; await pg.wait_for_timeout(3300); g0 = await geom()
+        moved = []
+        for v in (9.55, 1005.5, 99.55, 12345.0, 100.0):
+            STATE['ltp'] = v; await pg.wait_for_timeout(3300); g = await geom()
+            if g != g0: moved.append((v, g0, g))
+        check(not moved, f'layout stable while prices change: {moved[:1]}')
+        await pg.fill('[data-pr="lots"]', '1'); await pg.wait_for_timeout(300)
         await pg.click('.pr-buy'); await pg.wait_for_timeout(500)
         check(await pg.locator('.pr-pos').count() == 1, 'position opened')
         st = json.loads(await pg.evaluate("localStorage.getItem('prac_v1')"))
