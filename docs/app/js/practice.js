@@ -6,6 +6,9 @@ const PT={sym:'NIFTY',side:'CE',strike:'',lots:1,slPct:null,tgtPct:null,trail:nu
 let PSCAN=null,pScanAt=0;
 function pracLoad(){let s=null;try{s=JSON.parse(localStorage.getItem(PRK))}catch(e){}
   PS=s&&Array.isArray(s.trades)?s:{cfg:{},trades:[]};PS.cfg=Object.assign({},PR.DEFAULT_CFG,PS.cfg||{});
+  {const n0=PS.trades.length;   // one-off cleanup: MCX trades wrongly squared off at 15:31 by the NSE-only day-end guard (fixed 7 Dec)
+   PS.trades=PS.trades.filter(t=>!(PR.isMcx(t.sym)&&t.status==='CLOSED'&&t.reason==='EOD'&&(t.tags||[]).includes('unverified')&&PR.minsOf(t.exitTs)<23*60+25));
+   if(PS.trades.length!==n0)pracSave()}
   if(PT.trail==null)PT.trail=!!PS.cfg.trailOn;if(PT.slPct==null)PT.slPct=PS.cfg.slPct;if(PT.tgtPct==null)PT.tgtPct=PS.cfg.tgtPct}
 function pracSave(){try{localStorage.setItem(PRK,JSON.stringify(PS))}catch(e){}}
 pracLoad();
@@ -42,8 +45,9 @@ async function pracProcess(){
   const open=pOpen();if(!open.length)return;const now=Date.now(),age=pFeedAge();let changed=false;
   for(const p of open){
     const day=PR.dayKey(p.entryTs);
-    if(day!==PR.dayKey(now)||PR.minsOf(now)>=15*60+31){          // a position carried past its trading day: squared off at the last price we saw
-      const ts=p.entryTs-PR.minsOf(p.entryTs)*60000+(15*60+25)*60000;PR.closeTrade(p,Math.max(0.05,p.lastBid*0.9975),Math.max(p.lastTs,ts),'EOD',['unverified']);changed=true;pracToast(T('Closed at day end: ','రోజు ముగింపులో క్లోజ్: ')+pDesc(p));continue}
+    const mx=PR.isMcx(p.sym),endM=mx?23*60+25:15*60+25;
+    if(day!==PR.dayKey(now)||PR.minsOf(now)>=endM+6){          // a position carried past its trading day: squared off at the last price we saw
+      const ts=p.entryTs-PR.minsOf(p.entryTs)*60000+endM*60000;PR.closeTrade(p,Math.max(0.05,p.lastBid*0.9975),Math.max(p.lastTs,ts),'EOD',['unverified']);changed=true;pracToast(T('Closed at day end: ','రోజు ముగింపులో క్లోజ్: ')+pDesc(p));continue}
     if(now-p.lastTs>90000){if(!PBARS||now-Date.parse(PBARS.t||0)>60000)await pracBars();
       const rb=PBARS?PR.replayBars(p,(PBARS.b||{})[p.key]||[],now):{closed:null,unverified:false};
       if(rb.closed){changed=true;pracToast(T('SL/Target hit while you were away: ','మీరు లేనప్పుడు SL/టార్గెట్ తాకింది: ')+pDesc(p)+' '+pm(rb.closed.net));continue}
