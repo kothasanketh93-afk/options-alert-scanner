@@ -1,4 +1,4 @@
-const VIEWS={settings:settingsView,today:todayView,days:daysView,strat:stratView,insight:insightView,vm:vmView,brk:brkView,prac:pracView};
+const VIEWS={settings:settingsView,today:todayView,days:daysView,strat:stratView,insight:insightView,vm:vmView,brk:brkView,prac:pracView,notif:notifView};
 async function render(){const sy=window.scrollY;saveUi();stale=false;drawMkBar();document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==tab));
   try{await VIEWS[tab]();{const st=$('#stamp');if(st)st.textContent=stale?T('offline · showing saved data','ఆఫ్‌లైన్ · సేవ్ చేసిన డేటా'):''}foldFilters();applyLang();if(sy>0&&Math.abs(window.scrollY-sy)>2)window.scrollTo(0,sy)}catch(e){view.innerHTML='<div class="empty err">'+T('Could not load data: ','డేటా లోడ్ కాలేదు: ')+esc(e.message)+'</div>'}}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.v;try{localStorage.setItem('v',tab)}catch(e){}scrollTo(0,0);render()});

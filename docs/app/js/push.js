@@ -15,6 +15,8 @@
        __pushSeen makes the 45 s poll skip its own toast for the same event (it still refreshes its seen-state). */
     await P.addListener('pushNotificationReceived',n=>{try{window.__pushSeen=Date.now();pushTrade(n);const t=(n&&n.title)||'LKX',b=(n&&n.body)||'';notify(t,b,/stop-loss|sl hit|stopped|failed/i.test(t)?'bad':/target|t2|t1/i.test(t)?'ok':'')}catch(e){}});
     await P.addListener('pushNotificationActionPerformed',a=>{try{openFromPush(a&&a.notification)}catch(e){}});
+    const pullTray=async()=>{try{const r=await P.getDeliveredNotifications();for(const n of (r&&r.notifications)||[])nlogAdd(n.title||'LKX',n.body||'','', 'tray')}catch(e){}};
+    pullTray();document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullTray()});
     await P.register();
   }catch(e){}})();
 })();
