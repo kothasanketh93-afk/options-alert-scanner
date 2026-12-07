@@ -25,8 +25,9 @@ INDEX_KEYS = {"NIFTY": "NSE_INDEX|Nifty 50", "BANKNIFTY": "NSE_INDEX|Nifty Bank"
               "MIDCPNIFTY": "NSE_INDEX|NIFTY MID SELECT", "SENSEX": "BSE_INDEX|SENSEX"}
 MCX_NAMES = ("CRUDEOIL", "NATURALGAS", "GOLDM", "GOLD", "SILVERM")
 # Practice mode (paper trading): option quotes for the app's Practice tab. Display/practice only -- no orders.
-OPT_UNDERLYINGS = ("NIFTY", "BANKNIFTY", "MIDCPNIFTY", "SENSEX")
-OPT_SEGMENTS = ("NSE_FO", "BSE_FO")
+NSE_OPT = ("NIFTY", "BANKNIFTY", "MIDCPNIFTY", "SENSEX")
+OPT_UNDERLYINGS = NSE_OPT + MCX_NAMES        # MCX options added for MCX practice (evening session to 23:30)
+OPT_SEGMENTS = ("NSE_FO", "BSE_FO", "MCX_FO")
 OPT_WIDTH = 8                 # strikes each side of ATM
 OPT_MAX_KEYS = 400            # hard cap on subscribed option keys (Upstox allows far more; this keeps the files small)
 BAR_KEEP_MIN = 60             # minutes of 1-minute bars kept for offline SL replay
@@ -53,7 +54,7 @@ def resolve_mcx(rows: list, today_ms: int) -> dict:
 
 def filter_option_rows(rows: list) -> list:
     """Keep only CE/PE rows of the four practice underlyings (the instrument files are huge; keep memory small)."""
-    keep = ("instrument_key", "segment", "instrument_type", "underlying_symbol", "strike_price", "expiry", "lot_size")
+    keep = ("instrument_key", "segment", "instrument_type", "underlying_symbol", "strike_price", "expiry", "lot_size", "underlying_key")
     return [{k: x.get(k) for k in keep} for x in rows
             if x.get("segment") in OPT_SEGMENTS and x.get("instrument_type") in ("CE", "PE")
             and x.get("underlying_symbol") in OPT_UNDERLYINGS]
@@ -65,7 +66,7 @@ def resolve_options(rows: list, spots: dict, today_ms: int, width: int = OPT_WID
     in so a position opened earlier keeps its quote after ATM moves."""
     out = {}
     for sym in OPT_UNDERLYINGS:
-        spot = (spots.get(sym) or {}).get("ltp")
+        spot = (spots.get("~" + sym) or spots.get(sym) or {}).get("ltp")     # "~SYM" = the very future the options are written on (MCX)
         if not spot:
             continue
         mine = [x for x in rows if x.get("underlying_symbol") == sym and (x.get("expiry") or 0) >= today_ms and x.get("strike_price")]
@@ -93,6 +94,18 @@ def resolve_options(rows: list, spots: dict, today_ms: int, width: int = OPT_WID
     return out
 
 
+def mcx_underlying_keys(rows: list, today_ms: int) -> dict:
+    """{"~SYM": underlying future key} for MCX option series (nearest expiry). The option chain must be centred on THIS future's price,
+    which can differ from the nearest-month future shown in the strip (different contract month)."""
+    out = {}
+    for sym in MCX_NAMES:
+        mine = [x for x in rows if x.get("underlying_symbol") == sym and x.get("segment") == "MCX_FO" and (x.get("expiry") or 0) >= today_ms and x.get("underlying_key")]
+        if mine:
+            exp = min(x["expiry"] for x in mine)
+            out["~" + sym] = next(x["underlying_key"] for x in mine if x["expiry"] == exp)
+    return out
+
+
 def option_keys(meta: dict) -> dict:
     """{instrument_key: (sym, strike, side)} for every key in meta (capped)."""
     out = {}
@@ -107,7 +120,7 @@ def option_keys(meta: dict) -> dict:
 def needs_recenter(meta: dict, spots: dict) -> bool:
     """True when any underlying's spot is >= 2 strike steps away from the centre strike we last subscribed around, or has no chain yet."""
     for sym in OPT_UNDERLYINGS:
-        spot = (spots.get(sym) or {}).get("ltp")
+        spot = (spots.get("~" + sym) or spots.get(sym) or {}).get("ltp")
         if not spot:
             continue
         m = meta.get(sym)
@@ -190,7 +203,7 @@ def build_options_doc(meta: dict, quotes: dict, spots: dict, now: datetime) -> d
                 chain[str(int(strike)) if float(strike).is_integer() else str(strike)] = row
         if chain:
             exp = datetime.fromtimestamp(m["exp"] / 1000, IST).strftime("%Y-%m-%d")
-            u[sym] = {"exp": exp, "lot": m["lot"], "step": m["step"], "spot": (spots.get(sym) or {}).get("ltp"), "s": chain}
+            u[sym] = {"exp": exp, "lot": m["lot"], "step": m["step"], "spot": (spots.get("~" + sym) or spots.get(sym) or {}).get("ltp"), "s": chain}
     return {"t": now.isoformat(timespec="seconds"), "u": u}
 
 
@@ -201,7 +214,12 @@ def resolve_keys() -> dict:
     keys = dict(INDEX_KEYS)                                 # well-known; verified against the instrument files when reachable
     try:
         nse, bse = _load("NSE"), _load("BSE")
-        OPT_ROWS[:] = filter_option_rows(nse + bse)
+        try:
+            mcx_rows = _load("MCX")
+        except Exception as exc:
+            mcx_rows = []
+            print("MCX instrument file unavailable:", exc, flush=True)
+        OPT_ROWS[:] = filter_option_rows(nse + bse + mcx_rows)
         print(f"option rows for practice: {len(OPT_ROWS)}", flush=True)
         have = {x["instrument_key"] for x in nse + bse if str(x.get("segment", "")).endswith("_INDEX")}
         for n, k in list(keys.items()):
@@ -239,7 +257,7 @@ def parse_feeds(msg: dict, by_key: dict) -> dict:
 
 
 def write_snapshot(prices: dict, path: str, upload) -> None:
-    doc = {"t": datetime.now(IST).isoformat(timespec="seconds"), "p": prices}
+    doc = {"t": datetime.now(IST).isoformat(timespec="seconds"), "p": {k: v for k, v in prices.items() if not k.startswith("~")}}
     write_doc(doc, path, upload)
 
 
@@ -305,7 +323,7 @@ def main():
     by_key = {k: n for n, k in keys.items()}
     print("streaming:", keys, flush=True)
     prices, last_tick, state = {}, [time.time()], {"ws": None}
-    opt = {"meta": {}, "by_key": {}, "quotes": {}, "bars": BarBook(), "subbed": set()}
+    opt = {"meta": {}, "by_key": {}, "quotes": {}, "bars": BarBook(), "subbed": set(), "ukeys": {}}
 
     def send_sub(ws, ks, mode):
         if ks:
@@ -313,7 +331,7 @@ def main():
             ws.send(json.dumps(sub).encode(), opcode=websocket.ABNF.OPCODE_BINARY)
 
     def on_open(ws):
-        send_sub(ws, list(keys.values()), "ltpc")
+        send_sub(ws, list(keys.values()) + list(opt["ukeys"].values()), "ltpc")
         opt["subbed"] = set()                       # a fresh socket has no subscriptions: resend every option key
         send_sub(ws, list(opt["by_key"]), "full")
         opt["subbed"] = set(opt["by_key"])
@@ -321,9 +339,20 @@ def main():
 
     def refresh_options(now):
         """(Re)build the option chain around today's spots; subscribe only keys not yet subscribed on this socket."""
-        if not OPT_ROWS or not prices or not needs_recenter(opt["meta"], prices):
+        if not OPT_ROWS or not prices:
             return
         today_ms = int(now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
+        if not opt["ukeys"]:                       # MCX: also stream the future each option series is written on
+            opt["ukeys"] = mcx_underlying_keys(OPT_ROWS, today_ms)
+            by_key.update({k: n for n, k in opt["ukeys"].items()})
+            ws0 = state["ws"]
+            if opt["ukeys"] and ws0 is not None and getattr(ws0, "sock", None) and ws0.sock.connected:
+                try:
+                    send_sub(ws0, list(opt["ukeys"].values()), "ltpc")
+                except Exception as exc:
+                    print("underlying subscribe failed:", exc, flush=True)
+        if not needs_recenter(opt["meta"], prices):
+            return
         meta = resolve_options(OPT_ROWS, prices, today_ms, prev=opt["meta"])
         if not meta:
             return

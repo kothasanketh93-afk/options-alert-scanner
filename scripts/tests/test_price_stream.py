@@ -51,7 +51,7 @@ def _opt_rows():
 def test_filter_option_rows_keeps_only_practice_options():
     out = ps.filter_option_rows(_opt_rows())
     assert out and all(r["instrument_type"] in ("CE", "PE") and r["underlying_symbol"] == "NIFTY" for r in out)
-    assert set(out[0]) == {"instrument_key", "segment", "instrument_type", "underlying_symbol", "strike_price", "expiry", "lot_size"}
+    assert set(out[0]) == {"instrument_key", "segment", "instrument_type", "underlying_symbol", "strike_price", "expiry", "lot_size", "underlying_key"}
 
 
 def test_resolve_options_nearest_expiry_atm_window():
@@ -137,3 +137,17 @@ def test_async_upload_never_overlaps_same_file(monkeypatch):
     assert sorted(calls) == ["/tmp/a.json", "/tmp/b.json"]         # second a.json skipped while the first is still uploading
     gate.set(); _t.sleep(0.2)
     assert not ps._UPLOADING
+
+
+def test_mcx_option_chain_uses_option_underlying_future():
+    rows = [{"underlying_symbol": "CRUDEOIL", "segment": "MCX_FO", "instrument_type": t, "strike_price": k, "expiry": 2_000_000_000_000,
+             "instrument_key": f"MCX_FO|{t}{k}", "lot_size": 100, "underlying_key": "MCX_FO|9"}
+            for k in range(5000, 5600, 50) for t in ("CE", "PE")]
+    rows = ps.filter_option_rows(rows)
+    assert len(rows) == 24
+    assert ps.mcx_underlying_keys(rows, 0) == {"~CRUDEOIL": "MCX_FO|9"}
+    spots = {"CRUDEOIL": {"ltp": 5000.0}, "~CRUDEOIL": {"ltp": 5321.0}}   # strip future vs the option's own future
+    meta = ps.resolve_options(rows, spots, 0)
+    assert meta["CRUDEOIL"]["center"] == 5300.0 and meta["CRUDEOIL"]["lot"] == 100
+    doc = ps.build_options_doc(meta, {}, spots, __import__("datetime").datetime.now(ps.IST))
+    assert doc["u"] == {}

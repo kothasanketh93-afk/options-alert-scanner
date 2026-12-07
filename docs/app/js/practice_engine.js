@@ -5,15 +5,16 @@
   const NO_DEPTH_HALF_SPREAD = 0.005; // when no depth is published: assume 1 % quoted spread -> 0.5 % each side
   const BEYOND_BOOK_STEP = 0.005;   // each extra "visible book" of quantity beyond the 5 levels costs 0.5 % more
   const BAR_GAP_SLIP = 0.0075;      // offline SL replay: SL minus 0.75 % (typical option SL-M slip), worse if the bar low is far below SL
-  const DEFAULT_CFG = { maxTrades: 6, maxLoss: 3000, stopTime: '13:30', maxRisk: 1500, maxLots: 10, staleSec: 20, revengeMin: 10, slPct: 15, tgtPct: 25, capital: 50000, trailOn: true, trailArm: 30, trailPct: 15, scanMin: 30 };
+  const DEFAULT_CFG = { maxTrades: 6, maxLoss: 3000, stopTime: '13:30', stopTimeMcx: '22:30', maxRisk: 1500, maxLots: 10, staleSec: 20, revengeMin: 10, slPct: 15, tgtPct: 25, capital: 50000, trailOn: true, trailArm: 30, trailPct: 15, scanMin: 30 };
 
   const r2 = (x) => Math.round(x * 100) / 100;
   const IST = (ms) => { const d = new Date(ms + 5.5 * 36e5); return { y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes(), wd: d.getUTCDay() }; };
   const dayKey = (ms) => { const p = IST(ms); return p.y + '-' + String(p.mo).padStart(2, '0') + '-' + String(p.d).padStart(2, '0'); };
   const minsOf = (ms) => { const p = IST(ms); return p.h * 60 + p.mi; };
   const hhmm = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; };
-  const marketOpen = (ms) => { const p = IST(ms), m = p.h * 60 + p.mi; return p.wd > 0 && p.wd < 6 && m >= 555 && m < 930; };   // 09:15-15:30
-  const squareOffDue = (ms) => { const p = IST(ms); return p.wd > 0 && p.wd < 6 && p.h * 60 + p.mi >= 15 * 60 + 25; };           // 15:25
+  const MCX = ['CRUDEOIL', 'NATURALGAS', 'GOLDM', 'GOLD', 'SILVERM'], isMcx = (sym) => MCX.indexOf(sym) >= 0;
+  const marketOpen = (ms, sym) => { const p = IST(ms), m = p.h * 60 + p.mi; return p.wd > 0 && p.wd < 6 && (isMcx(sym) ? m >= 540 && m < 1410 : m >= 555 && m < 930); };   // NSE 09:15-15:30, MCX 09:00-23:30
+  const squareOffDue = (ms, sym) => { const p = IST(ms); return p.wd > 0 && p.wd < 6 && p.h * 60 + p.mi >= (isMcx(sym) ? 23 * 60 + 25 : 15 * 60 + 25); };   // NSE 15:25, MCX 23:25
 
   /* Walk the order book. side 'buy' consumes asks (ascending), 'sell' consumes bids (descending).
      q = {l, b, a, d:[[bp,bq,ap,aq],...]}. Returns {price, filled, noDepth, beyond} -- price already includes the extra slippage. */
@@ -36,11 +37,11 @@
     return { price: r2((cost / qty) * (1 + sgn * EXTRA_SLIP)), filled: qty, noDepth: false, beyond };
   }
 
-  /* Round-trip charges for an option trade (same assumptions as scripts/config.py): Rs20/order, STT 0.15 % sell, exchange 0.03553 %/side (NSE) or 0.0325 % (BSE: SENSEX),
+  /* Round-trip charges for an option trade (same assumptions as scripts/config.py): Rs20/order, STT 0.15 % sell, MCX: CTT 0.05 % sell, exchange 0.0418 %; exchange 0.03553 %/side (NSE) or 0.0325 % (BSE: SENSEX),
      SEBI 0.0001 %, stamp 0.003 % buy, GST 18 % on brokerage+exchange+SEBI. */
   function charges(buyPx, sellPx, qty, sym) {
     const bt = buyPx * qty, st = sellPx * qty, brokerage = 40;
-    const stt = st * 0.0015, exch = (bt + st) * (sym === 'SENSEX' ? 0.000325 : 0.0003553), sebi = (bt + st) * 0.000001, stamp = bt * 0.00003;
+    const mcx = isMcx(sym), stt = st * (mcx ? 0.0005 : 0.0015), exch = (bt + st) * (mcx ? 0.000418 : sym === 'SENSEX' ? 0.000325 : 0.0003553), sebi = (bt + st) * 0.000001, stamp = bt * 0.00003;
     const gst = (brokerage + exch + sebi) * 0.18;
     return { total: r2(brokerage + stt + exch + sebi + stamp + gst), brokerage, stt: r2(stt), exch: r2(exch), gst: r2(gst), other: r2(sebi + stamp) };
   }
@@ -82,11 +83,11 @@
   }
 
   /* Day meter for the discipline panel. trades = closed+open practice trades. */
-  function meter(trades, cfg, ms) {
-    const day = dayKey(ms), today = trades.filter((t) => dayKey(t.entryTs) === day);
+  function meter(trades, cfg, ms, mcx) {
+    const day = dayKey(ms), today = trades.filter((t) => dayKey(t.entryTs) === day && isMcx(t.sym) === !!mcx);   // NSE and MCX keep separate day counters
     const closed = today.filter((t) => t.status === 'CLOSED');
     const realised = r2(closed.reduce((s, t) => s + t.net, 0));
-    const loss = Math.max(0, -realised), stop = hhmm(cfg.stopTime);
+    const loss = Math.max(0, -realised), stop = hhmm(mcx ? (cfg.stopTimeMcx || '22:30') : cfg.stopTime);
     const pastStop = stop != null && minsOf(ms) >= stop;
     const hit = today.length >= cfg.maxTrades || loss >= cfg.maxLoss || pastStop;
     const warn = today.length >= cfg.maxTrades - 1 || loss >= cfg.maxLoss * 0.7;
@@ -100,9 +101,9 @@
   /* Rule check before an entry. Returns {block:[reasons], warn:[reasons]}; a blocked entry needs an explicit override (tagged). */
   function preEntry(draft, trades, cfg, ms, feedAgeSec) {
     const block = [], warn = [];
-    if (!marketOpen(ms)) block.push('closed');
+    if (!marketOpen(ms, draft.sym)) block.push('closed');
     if (feedAgeSec == null || feedAgeSec > cfg.staleSec) block.push('stale');
-    const m = meter(trades, cfg, ms);
+    const m = meter(trades, cfg, ms, isMcx(draft.sym));
     if (m.reasons.includes('maxTrades')) block.push('maxTrades');
     if (m.reasons.includes('maxLoss')) block.push('maxLoss');
     if (m.reasons.includes('stopTime')) block.push('stopTime');
@@ -163,7 +164,7 @@
       return closeTrade(pos, f.price, ms, trailed ? 'TRAIL' : 'SL', q.l < pos.sl * 0.97 ? ['gap-through-SL'] : []);
     }
     if (pos.target && bid != null && bid >= pos.target) return closeTrade(pos, pos.target, ms, 'TARGET');
-    if (squareOffDue(ms)) { const f = walkBook(q, pos.qty, 'sell'); if (f) return closeTrade(pos, f.price, ms, 'EOD'); }
+    if (squareOffDue(ms, pos.sym)) { const f = walkBook(q, pos.qty, 'sell'); if (f) return closeTrade(pos, f.price, ms, 'EOD'); }
     return null;
   }
 
@@ -230,6 +231,6 @@
   /* Default SL / target from percentages of the entry price (defaults from the scanner ledger: avg loss -14.7 %, avg win +25.4 %). */
   const levels = (entry, slPct, tgtPct) => ({ sl: r2(entry * (1 - slPct / 100)), target: r2(entry * (1 + tgtPct / 100)) });
 
-  const api = { funds, alignment, dailyStats, setTrail, DEFAULT_CFG, walkBook, charges, riskOf, meter, preEntry, entryTags, newPosition, closeTrade, onTick, manualExit, editSL, replayBars, summary, levels, marketOpen, squareOffDue, dayKey, minsOf, IST };
+  const api = { funds, alignment, dailyStats, setTrail, DEFAULT_CFG, walkBook, charges, riskOf, meter, preEntry, entryTags, newPosition, closeTrade, onTick, manualExit, editSL, replayBars, summary, levels, marketOpen, squareOffDue, isMcx, dayKey, minsOf, IST };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PR = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -160,3 +160,21 @@ test('dailyStats and summary byAlign', () => {
   const d = PR.dailyStats([a, b, c]); assert.equal(d.length, 2); assert.equal(d[0].n, 2); assert.equal(d[0].net, -400); assert.equal(d[0].wins, 1); assert.equal(d[0].tagged, 1);
   const s = PR.summary([a, b]); assert.equal(s.byAlign.with.net, 500); assert.equal(s.byAlign.against.n, 1); assert.equal(s.byAlign.with.wins, 1);
 });
+
+test('MCX: hours, square-off, CTT charges, separate day meter', () => {
+  const PR = require('../../docs/app/js/practice_engine.js');
+  const at = (h, m) => Date.parse('2026-12-07T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30');
+  assert.equal(PR.marketOpen(at(18, 0), 'CRUDEOIL'), true);
+  assert.equal(PR.marketOpen(at(18, 0), 'NIFTY'), false);
+  assert.equal(PR.marketOpen(at(9, 5), 'CRUDEOIL'), true);
+  assert.equal(PR.marketOpen(at(23, 30), 'CRUDEOIL'), false);
+  assert.equal(PR.squareOffDue(at(23, 26), 'GOLDM'), true);
+  assert.equal(PR.squareOffDue(at(16, 0), 'GOLDM'), false);
+  assert.equal(PR.squareOffDue(at(16, 0), 'NIFTY'), true);
+  const c = PR.charges(100, 110, 100, 'CRUDEOIL');           // sell value 11000 -> CTT 0.05 % = 5.5
+  assert.equal(c.stt, 5.5);
+  const tr = [{ sym: 'NIFTY', entryTs: at(10, 0), status: 'CLOSED', net: -9000 }];
+  const m = PR.meter(tr, PR.DEFAULT_CFG, at(20, 0), true);
+  assert.equal(m.count, 0);                                   // NSE loss does not stop MCX trading
+  assert.equal(m.pastStop, false);
+});

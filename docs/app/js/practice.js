@@ -1,6 +1,6 @@
 /* ---------- Practice tab: paper trading on live option quotes + discipline meter (engine: practice_engine.js, design: docs/PRACTICE_DESIGN.md) ----------
    Practice only. Trades live in this device's localStorage ('prac_v1'). Nothing here can place a real order. */
-const PRK='prac_v1',PSYMS=['NIFTY','BANKNIFTY','SENSEX','MIDCPNIFTY'];
+const PRK='prac_v1',PSYMS_NSE=['NIFTY','BANKNIFTY','SENSEX','MIDCPNIFTY'],PSYMS_MCX=['CRUDEOIL','NATURALGAS','GOLDM','GOLD','SILVERM'],pMcx=()=>ui.mkt==='MCX',pSyms=()=>pMcx()?PSYMS_MCX:PSYMS_NSE;
 let PS={cfg:{},trades:[]},POPT=null,PIDX={},PBARS=null,pfErr='',pBusy=false,pTimer=null;
 const PT={sym:'NIFTY',side:'CE',strike:'',lots:1,slPct:null,tgtPct:null,trail:null,msg:null};
 let PSCAN=null,pScanAt=0;
@@ -73,7 +73,7 @@ function pracPaintFeed(){const el=$('#pr-feed');if(!el)return;const a=pFeedAge()
   let h=ok?`<span class="pos">● LIVE</span> <span class="mut">· ${a<5?T('now','ఇప్పుడు'):Math.round(a)+'s'} · ${T('real bid/ask depth','నిజమైన బిడ్/ఆస్క్ డెప్త్')}</span>`
     :`<span class="neg">● ${T('NO LIVE PRICES','లైవ్ ధరలు లేవు')}</span> <span class="mut">${a!=null?'· '+ageTxt(Math.round(a/60)):''} ${pfErr?'· '+pfErr:''}</span><div class="mut" style="font-size:12px;margin-top:4px">${T('The practice price feed runs on GitHub (Live price stream workflow) during market hours. Without it nothing can be entered, and open positions are not watched.','ప్రాక్టీస్ ధరల ఫీడ్ మార్కెట్ సమయంలో GitHub లో (Live price stream) నడవాలి. లేకపోతే ఎంట్రీ చేయలేవు, ఓపెన్ పొజిషన్లను గమనించలేము.')}</div>`;
   if(n&&!ok)h+=`<div class="neg" style="font-size:12px;margin-top:4px">${T('Open positions are NOT being watched right now.','ఓపెన్ పొజిషన్లు ఇప్పుడు గమనించబడటం లేదు.')}</div>`;pset(el,h)}
-function pracPaintMeter(){const el=$('#pr-meter');if(!el)return;const c=PS.cfg,m=PR.meter(PS.trades,c,Date.now()),fd=PR.funds(PS.trades,c);
+function pracPaintMeter(){const el=$('#pr-meter');if(!el)return;const c=PS.cfg,m=PR.meter(PS.trades,c,Date.now(),pMcx()),fd=PR.funds(PS.trades,c);
   const pill=(l,v,bad,warn)=>`<div class="pr-m ${bad?'bad':warn?'warn':'ok'}"><small>${l}</small><b>${v}</b></div>`;
   pset(el,`<div class="pr-meter">${pill(T('Trades','ట్రేడ్స్'),m.count+' / '+c.maxTrades,m.count>=c.maxTrades,m.count>=c.maxTrades-1)}${pill(T('Day loss','రోజు నష్టం'),pm(-m.loss)+' / '+pm(-c.maxLoss),m.loss>=c.maxLoss,m.loss>=c.maxLoss*.7)}${pill(T('Stop at','ఆపే సమయం'),c.stopTime,m.pastStop,false)}</div>
   <div class="mut" style="font-size:12.5px;margin:6px 2px 0">${T('Virtual account','వర్చువల్ ఖాతా')}: ${T('capital','క్యాపిటల్')} ${pm(fd.capital)} · ${T('available','అందుబాటులో')} <b>${pm(fd.available)}</b> · ${T('equity','ఈక్విటీ')} <b class="${pcl(fd.equity-fd.capital)}">${pm(fd.equity)}</b></div>
@@ -153,10 +153,10 @@ function pracCsv(){const H=['date','symbol','strike','side','expiry','lots','qty
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='practice_trades.csv';document.body.appendChild(a);a.click();a.remove()}
 
 /* ---- view ---- */
-async function pracView(){pracLoad();
+async function pracView(){pracLoad();if(!pSyms().includes(PT.sym)){PT.sym=pSyms()[0];PT.strike='';PT.msg=null}
   const c=PS.cfg;view.innerHTML=`<div class="card" style="padding:10px"><div style="display:flex;justify-content:space-between;align-items:center"><b>${T('Practice trading','ప్రాక్టీస్ ట్రేడింగ్')}</b><span class="bk-pill">${T('no real money','నిజమైన డబ్బు కాదు')}</span></div><div id="pr-feed" style="margin-top:6px"></div></div>
   <div id="pr-meter" style="margin-top:8px"></div>
-  <div class="card pr-tk" style="margin-top:8px"><div class="pr-seg" id="pr-sym">${PSYMS.map(s=>`<button data-pr="sym" data-v="${s}" aria-pressed="${PT.sym===s}">${s==='MIDCPNIFTY'?'MIDCAP':s==='BANKNIFTY'?'BANKNIFTY':s}</button>`).join('')}</div>
+  <div class="card pr-tk" style="margin-top:8px"><div class="pr-seg" id="pr-sym">${pSyms().map(s=>`<button data-pr="sym" data-v="${s}" aria-pressed="${PT.sym===s}">${s==='MIDCPNIFTY'?'MIDCAP':s==='BANKNIFTY'?'BANKNIFTY':s}</button>`).join('')}</div>
    <div class="pr-seg" style="margin-top:6px"><button data-pr="side" data-v="CE" aria-pressed="${PT.side==='CE'}" class="ce">CALL (CE)</button><button data-pr="side" data-v="PE" aria-pressed="${PT.side==='PE'}" class="pe">PUT (PE)</button></div>
    <div class="bk-form"><div class="bk-g2"><div><label>${T('Strike','స్ట్రైక్')}</label><select id="pr-strike" data-pr="strike"></select></div><div><label>${T('Lots','లాట్లు')}</label><input id="pr-lots" data-pr="lots" inputmode="numeric" value="${PT.lots}"></div></div>
    <div class="bk-g2"><div><label>SL % ${T('below entry','ఎంట్రీ కంటే కింద')}</label><input data-pr="slp" inputmode="decimal" value="${PT.slPct??''}" placeholder="—"></div><div><label>${T('Target % above','టార్గెట్ % పైన')}</label><input data-pr="tgp" inputmode="decimal" value="${PT.tgtPct??''}" placeholder="—"></div></div></div>
