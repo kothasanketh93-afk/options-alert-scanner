@@ -10,12 +10,12 @@ EV = {"generated": datetime.now(IST).isoformat(timespec='seconds'), "today": D(0
       "days": [{"date": D(i), "weekday": "Xxx", "trading": True, "holiday": None, "results": [], "boards": [], "actions": [], "expiry": [], "macro": []} for i in range(0, 11)]}
 EV["days"][1]["results"] = [{"symbol": "INFY", "company": "Infosys", "purpose": "Financial Results", "results": True, "fno": True}] + \
     [{"symbol": f"ZZ{i}", "company": f"Zed {i}", "purpose": "Financial Results", "results": True, "fno": False} for i in range(14)] + \
-    [{"symbol": "TCS", "company": "Tata Consultancy", "purpose": "Financial Results", "results": True, "fno": True}]
+    [{"symbol": "TCS", "company": "Tata Consultancy", "purpose": "Financial Results", "results": True, "fno": True, "lot": 175}]
 EV["days"][1]["expiry"] = [{"name": "NIFTY", "monthly": False}]
 EV["days"][1]["macro"] = [{"title": "RBI policy decision", "kind": "rbi", "note": "x"}]
 EV["days"][1]["actions"] = [{"symbol": "PATANJALI", "company": "Patanjali Foods", "subject": "Interim Dividend", "type": "ex", "fno": False}]
 EV["days"][2]["holiday"] = "Christmas"; EV["days"][2]["trading"] = False
-SM = {"date": D(0), "generated": EV["generated"], "source": "nse", "advances": 31, "declines": 19,
+SM = {"watch": {"TCS": {"ltp": 3900.5, "pct": 1.25}}, "date": D(0), "generated": EV["generated"], "source": "nse", "advances": 31, "declines": 19,
       "indices": [{"name": "Nifty 50", "last": 25921.8, "change": 202.35, "pct": 0.79}, {"name": "Bank Nifty", "last": 64552.9, "change": 683.35, "pct": 1.07},
                   {"name": "Sensex", "last": 84605.19, "change": 765.42, "pct": 0.91}, {"name": "India VIX", "last": 14.85, "change": 0.33, "pct": 2.23}],
       "gainers": [{"symbol": "TMPV", "ltp": 400, "pct": 3.35}], "losers": [{"symbol": "DRREDDY", "ltp": 1200, "pct": -3.47}]}
@@ -50,6 +50,8 @@ async def main():
         check('Tomorrow' in txt and 'INFY' in txt and 'RBI policy decision' in txt and 'NIFTY weekly expiry' in txt, 'Events: tomorrow card with results, macro and expiry')
         check(txt.index('TCS') < txt.index('INFY'), 'watchlist stock (TCS, from server) listed first and starred')
         check('★ TCS' in txt, 'star shown for watchlist stock')
+        check('lot 175' in txt, 'F&O lot size shown')
+        check('IV crush' in txt, 'results IV note shown')
         check('Show all' in txt, 'long list is collapsed with Show all')
         check('Christmas' in txt, 'holiday banner shown')
         await pg.click('[data-more]'); await pg.wait_for_timeout(300)
@@ -57,6 +59,7 @@ async def main():
         await pg.click('[data-inf="summary"]'); await pg.wait_for_timeout(500)
         t = await pg.inner_text('#view')
         check('25,921.80' in t and 'Bank Nifty' in t and 'India VIX' in t and 'TMPV' in t and 'DRREDDY' in t, 'Summary: indices, VIX, gainers, losers')
+        check('3,900.50' in t and '+1.25%' in t, 'Summary: watchlist close card')
         await pg.click('[data-inf="watch"]'); await pg.wait_for_timeout(400)
         await pg.fill('#inf-wi', 'infy'); await pg.press('#inf-wi', 'Enter'); await pg.wait_for_timeout(600)
         check(posted and 'INFY' in posted[-1], f'Watchlist add posts to server: {posted[-1:]}')

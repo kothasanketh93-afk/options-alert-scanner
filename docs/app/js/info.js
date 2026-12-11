@@ -28,7 +28,7 @@ function infoItem(x,wl,kind){
   const star=wl.has(x.symbol);
   const tag=kind==='act'?`<span class="bk-pill">${x.type==='ex'?'ex-date':'record'}</span>`:(x.results?`<span class="bk-pill inf-res">${T('results','ఫలితాలు')}</span>`:`<span class="bk-pill">${T('board','బోర్డ్')}</span>`);
   const sub=kind==='act'?x.subject:x.purpose;
-  return `<div class="inf-it${star?' inf-star':''}"><div class="bk-row"><b>${star?'★ ':''}${esc(x.symbol)}${x.fno?' <small class="mut">F&amp;O</small>':''}</b>${tag}</div><div class="bk-sub">${esc(x.company&&x.company!==x.symbol?x.company+' · ':'')}${esc(sub||'')}</div></div>`;
+  return `<div class="inf-it${star?' inf-star':''}"><div class="bk-row"><b>${star?'★ ':''}${esc(x.symbol)}${x.fno?` <small class="mut">F&amp;O${x.lot?' · '+T('lot','లాట్')+' '+x.lot:''}</small>`:''}</b>${tag}</div><div class="bk-sub">${esc(x.company&&x.company!==x.symbol?x.company+' · ':'')}${esc(sub||'')}</div>${x.fno&&x.results?`<div class="bk-sub inf-iv">${T('Option IV is usually high before results and drops after (IV crush). See Learn › IV & Vega.','ఫలితాల ముందు option IV ఎక్కువగా ఉండి, తర్వాత పడిపోతుంది (IV crush). Learn › IV & Vega చూడు.')}</div>`:''}</div>`;
 }
 function infoDay(d,wl,title,open){
   const rows=(arr,kind,key)=>{if(!arr.length)return '';const first=[...arr].sort((a,b)=>(wl.has(b.symbol)-wl.has(a.symbol)));const lim=open?12:6,id=d.date+key,more=IFX.more[id];const show=more?first:first.slice(0,lim);
@@ -52,6 +52,11 @@ function infoEvents(){
   const stale=ev.generated&&(Date.now()-Date.parse(ev.generated))>4*864e5;
   b.innerHTML=`<div class="mut inf-gen">${T('Updated','అప్‌డేట్')}: ${esc((ev.generated||'').replace('T',' ').slice(0,16))} IST${stale?` · <span class="neg">${T('old data','పాత డేటా')}</span>`:''}${ev.sources&&!ev.sources.nse_calendar&&!ev.sources.nse_board?` · <span class="neg">${T('NSE data was not available','NSE డేటా అందలేదు')}</span>`:''}</div>${out.join('')||`<div class="card mut">${T('Nothing in the next week.','వచ్చే వారంలో ఏమీ లేదు.')}</div>`}`;
 }
+function infoWatchQuotes(){
+  const q=(IFX.sm&&IFX.sm.watch)||{},wl=IFX.wl||[],rows=wl.filter(x=>q[x]);
+  if(!rows.length)return '';
+  return `<div class="card"><b>${T('Your watchlist · last close','నీ వాచ్‌లిస్ట్ · చివరి క్లోజ్')}</b>`+rows.map(x=>`<div class="bk-row inf-mv"><b>${esc(x)}</b><span>${infoNf(q[x].ltp)} <span class="${(q[x].pct||0)>=0?'pos':'neg'}">${q[x].pct==null?'':(q[x].pct>=0?'+':'')+infoNf(q[x].pct)+'%'}</span></span></div>`).join('')+`</div>`;
+}
 function infoSummary(){
   const b=document.getElementById('inf-body'),s=IFX.sm;
   if(!s||!Array.isArray(s.indices)){b.innerHTML=`<div class="card mut">${T('No summary yet. It is prepared on weekdays around 4 PM IST after the market closes.','సమ్మరీ ఇంకా లేదు. వారపు రోజుల్లో మార్కెట్ ముగిశాక సుమారు 4 PM IST కి తయారవుతుంది.')}</div>`;return}
@@ -59,6 +64,7 @@ function infoSummary(){
   const idx=s.indices.map(i=>`<div class="inf-idx"><small class="mut">${esc(i.name)}</small><b>${infoNf(i.last)}</b><span class="${(i.pct||0)>=0?'pos':'neg'}">${i.pct==null?'—':(i.pct>=0?'+':'')+infoNf(i.pct)+'%'}</span></div>`).join('');
   const mv=(a,t)=>`<div class="inf-h">${t}</div>`+(a||[]).map(m=>`<div class="bk-row inf-mv"><b>${esc(m.symbol)}</b><span>${infoNf(m.ltp)} <span class="${m.pct>=0?'pos':'neg'}">${m.pct>=0?'+':''}${infoNf(m.pct)}%</span></span></div>`).join('');
   b.innerHTML=`<div class="card"><div class="bk-row"><b>${T('Market close','మార్కెట్ క్లోజ్')} · ${infoDate(s.date)}</b>${old?`<span class="bk-pill">${T('last session','చివరి సెషన్')}</span>`:''}</div><div class="inf-idxs">${idx}</div>${s.advances!=null?`<div class="bk-sub">${T('Nifty 50 advances / declines','Nifty advances / declines')}: <span class="pos">${s.advances}</span> / <span class="neg">${s.declines}</span></div>`:''}</div><div class="card">${mv(s.gainers,T('Top 5 gainers (Nifty 50)','టాప్ 5 గెయినర్స్ (Nifty 50)'))}${mv(s.losers,T('Top 5 losers (Nifty 50)','టాప్ 5 లూజర్స్ (Nifty 50)'))}</div><div class="mut inf-gen">${T('Source','సోర్స్')}: ${esc(s.source||'')} · ${esc((s.generated||'').replace('T',' ').slice(0,16))} IST</div>`;
+  b.insertAdjacentHTML('beforeend',infoWatchQuotes());
 }
 function infoWatch(){
   const b=document.getElementById('inf-body'),wl=IFX.wl||[],ev=IFX.ev;
@@ -67,6 +73,7 @@ function infoWatch(){
   <form id="inf-wf" class="inf-wf"><input id="inf-wi" placeholder="${T('Add symbol','సింబల్ చేర్చు')}" autocapitalize="characters" autocomplete="off" maxlength="20"><button class="bk-c" type="submit">+ ${T('Add','చేర్చు')}</button></form>
   <div class="inf-chips" id="inf-wl">${wl.length?wl.map(s=>`<span class="inf-chip inf-wc">${esc(s)} <button data-wdel="${esc(s)}" aria-label="remove ${esc(s)}">×</button></span>`).join(''):`<span class="mut" style="font-size:12.5px">${T('Empty','ఖాళీ')}</span>`}</div><div id="inf-wmsg" class="bk-sub"></div></div>
   <div class="card"><b>${T('Upcoming for your list','నీ లిస్ట్ కోసం రానున్నవి')}</b>${up.length?up.map(u=>`<div class="bk-row inf-mv"><span><b>★ ${esc(u.x.symbol)}</b> <small class="mut">${esc(u.t)}</small></span><small class="mut">${infoDate(u.d)}</small></div>`).join(''):`<div class="mut" style="font-size:12.5px;margin-top:6px">${T('Nothing in the next 10 days.','వచ్చే 10 రోజుల్లో ఏమీ లేదు.')}</div>`}</div>`;
+  b.insertAdjacentHTML('beforeend',infoWatchQuotes());
 }
 async function infoWlChange(list,msg){IFX.wl=list;wlSaveLocal(list);infoWatch();const ok=await infoWlPush(list);const m=document.getElementById('inf-wmsg');if(m)m.textContent=ok?'':T('Saved on this phone only (could not reach the server). The push highlight needs the server copy.','ఈ ఫోన్‌లో మాత్రమే సేవ్ అయింది (సర్వర్ అందలేదు). పుష్ హైలైట్ కోసం సర్వర్ కాపీ కావాలి.')}
 /* ---------------- Learn ---------------- */

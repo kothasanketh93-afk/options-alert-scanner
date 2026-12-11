@@ -87,6 +87,9 @@ def parse_actions(ca, fno=frozenset()):
     return out
 
 
+LOTS = {}   # F&O underlying -> lot size (filled by load_instruments)
+
+
 def load_instruments():
     """Upstox instrument files -> (F&O stock symbols, {index_name: sorted expiry dates}). Best effort; ({}, {}) on failure."""
     fno, exp = set(), {}
@@ -109,6 +112,10 @@ def load_instruments():
                     pass
             elif x.get("segment") == "NSE_FO" and u:
                 fno.add(u)
+                try:
+                    LOTS.setdefault(u, int(x.get("lot_size") or 0) or None)
+                except Exception:
+                    pass
     return fno, {k: sorted(v) for k, v in exp.items()}
 
 
@@ -215,6 +222,10 @@ def main():
     fno, exp = load_instruments()
     company = merge_company_events(cal, boards, fno)
     actions = parse_actions(ca, fno)
+    for lst in company.values():
+        for c in lst:
+            if c.get("fno") and LOTS.get(c["symbol"]):
+                c["lot"] = LOTS[c["symbol"]]
     days = build_days(today, holidays_desc, company, actions, expiries_by_day(exp), macro_events(os.path.join(os.path.dirname(__file__), "..", "..", "info", "macro_events.json")), holidays)
     doc = {"generated": now.isoformat(timespec="seconds"), "today": today.isoformat(), "next_trading_day": nxt.isoformat(),
            "sources": {"nse_calendar": cal is not None, "nse_board": boards is not None, "nse_actions": ca is not None, "instruments": bool(exp)},

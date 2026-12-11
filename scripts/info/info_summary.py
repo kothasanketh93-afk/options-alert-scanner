@@ -4,6 +4,7 @@ Runs on weekday afternoons (~16:00 IST, workflow info_summary.yml). Writes info/
 LKX app: Nifty 50, Bank Nifty, Sensex close and % change, India VIX, top 5 gainers and losers of the Nifty 50.
 Sources: NSE first, Upstox (read-only token) as fallback for the index levels. Skips weekends and NSE trading holidays."""
 import os
+import requests
 import sys
 from datetime import datetime, timedelta
 
@@ -74,6 +75,42 @@ def text(doc):
     return title, "\n".join(lines)
 
 
+def watch_quotes(symbols):
+    """{SYMBOL: {ltp, pct}} for the watchlist symbols via Upstox (instrument keys from the NSE instrument file). Best effort."""
+    out = {}
+    if not symbols:
+        return out
+    try:
+        import gzip, io, json as _j
+        r = requests.get("https://assets.upstox.com/market-quote/instruments/exchange/NSE.json.gz", timeout=90)
+        rows = _j.loads(gzip.GzipFile(fileobj=io.BytesIO(r.content)).read().decode())
+        keys = {str(x.get("trading_symbol") or "").upper(): x["instrument_key"] for x in rows
+                if x.get("segment") == "NSE_EQ" and x.get("instrument_type") == "EQ" and x.get("instrument_key")}
+        want = {k: keys[k] for k in sorted(symbols) if k in keys}
+        if not want:
+            return out
+        j = C.upstox_get("/v2/market-quote/quotes", {"instrument_key": ",".join(want.values())}) or {}
+        by_key = {}
+        for v in (j.get("data") or {}).values():
+            by_key[v.get("instrument_token")] = v
+        for sym, key in want.items():
+            v = by_key.get(key) or (j.get("data") or {}).get(key.replace("|", ":"))
+            if not v:
+                continue
+            ltp = v.get("last_price")
+            close = (v.get("ohlc") or {}).get("close")
+            pct = None
+            if ltp and v.get("net_change") is not None and ltp - v["net_change"]:
+                pct = v["net_change"] / (ltp - v["net_change"]) * 100
+            elif ltp and close:
+                pct = (ltp - close) / close * 100
+            if ltp:
+                out[sym] = {"ltp": r2n(ltp), "pct": None if pct is None else r2n(pct)}
+    except Exception as exc:
+        C.log(f"watchlist quotes failed: {type(exc).__name__}")
+    return out
+
+
 def main():
     force = os.environ.get("FORCE") == "1"
     now = C.now_ist()
@@ -106,9 +143,11 @@ def main():
             pass
     g = movers(nse.get("live-analysis-variations?index=gainers"), "gainers")
     l = movers(nse.get("live-analysis-variations?index=loosers"), "losers")
+    syms = {x.upper() for v in C.watchlists().values() for x in v}
+    watch = watch_quotes(syms)
     doc = {"date": today.isoformat(), "generated": now.isoformat(timespec="seconds"), "source": src,
-           "indices": [idx[n] for n in ORDER if n in idx], "gainers": g, "losers": l, "advances": adv, "declines": dec}
-    C.log(f"indices={[i['name'] for i in doc['indices']]} gainers={len(g)} losers={len(l)} source={src}")
+           "indices": [idx[n] for n in ORDER if n in idx], "gainers": g, "losers": l, "advances": adv, "declines": dec, "watch": watch}
+    C.log(f"indices={[i['name'] for i in doc['indices']]} gainers={len(g)} losers={len(l)} source={src} watch={len(watch)}/{len(syms)}")
     C.r2_put_json("info/summary.json", doc)
     t, b = text(doc)
     n = C.push_all(lambda dev: (t, b), "summary")
