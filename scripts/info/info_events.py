@@ -221,6 +221,7 @@ def main():
            "days": days}
     C.log(f"days={len(days)} results={sum(len(d['results']) for d in days)} boards={sum(len(d['boards']) for d in days)} "
           f"actions={sum(len(d['actions']) for d in days)} sources={doc['sources']}")
+    C.log("sample purposes: " + " | ".join(sorted({(c.get('purpose') or '')[:40] for d in days for c in d['boards']})[:8]))
     if ok_nse or os.environ.get("ALLOW_EMPTY") == "1":
         C.r2_put_json("info/events.json", doc)
     else:
