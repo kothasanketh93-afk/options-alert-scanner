@@ -1,0 +1,8 @@
+{
+  "_help": "Edit me. One object per key event: date (YYYY-MM-DD), title, optional end_date (for multi-day), kind (rbi | budget | macro | other), note. Dates are shown in the LKX app Info > Events tab and in the 8 PM push the evening before. Commit the change on GitHub; the next evening run picks it up.",
+  "events": [
+    {"date": "2027-02-03", "end_date": "2027-02-05", "title": "RBI MPC meeting (decision on 5 Feb)", "kind": "rbi", "note": "Dates from the RBI schedule for 2026-27 (published 23 Mar 2026)."},
+    {"date": "2027-02-05", "title": "RBI policy decision", "kind": "rbi", "note": "Repo rate and stance announced around 10:00 IST."},
+    {"date": "2027-02-01", "title": "Union Budget 2027-28 (expected)", "kind": "budget", "note": "Not officially announced yet. The Budget has been presented on 1 February every year since 2017. Edit this date when the government confirms it."}
+  ]
+}

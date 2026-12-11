@@ -44,7 +44,7 @@ const UI_KEYS=['mkt','strat','per','from','to','st','twins','dd','sym','sort','w
 try{const sv=JSON.parse(localStorage.getItem('ui')||'null');if(sv){UI_KEYS.forEach(k=>{if(sv[k]!==undefined&&typeof sv[k]===typeof ui[k])ui[k]=sv[k]});if(!['NSE','MCX'].includes(ui.mkt))ui.mkt='NSE';if(['today','days','strat','insight','vm','settings'].includes(sv.tab))tab=sv.tab}}catch(e){}
 const saveUi=()=>{try{const o={tab};UI_KEYS.forEach(k=>o[k]=ui[k]);localStorage.setItem('ui',JSON.stringify(o))}catch(e){}};
 try{tab=localStorage.getItem('v')||'today';if(tab==='edge')tab='today'}catch(e){}
-if(!['today','days','strat','insight','vm','settings'].includes(tab))tab='today';
+if(!['today','days','strat','insight','vm','settings','info'].includes(tab))tab='today';
 {const hm=(location.hash||'').slice(1).toUpperCase();if(['NSE','MCX'].includes(hm))ui.mkt=hm;if(!['NSE','MCX'].includes(ui.mkt))ui.mkt='NSE';document.documentElement.dataset.mkt=ui.mkt}   /* #nse / #mcx open that market directly (separate home-screen shortcuts) */   /* the Learn tab was removed; old saved tab values fall back to Today */
 let lang='en';try{lang=localStorage.getItem('lang')||'en'}catch(e){}
 const T=(en,te)=>lang==='te'?te:en;

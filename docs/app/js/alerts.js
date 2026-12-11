@@ -51,6 +51,7 @@ function pushTrade(n){try{const raw=n&&n.data&&n.data.trade;if(raw){const t=type
 /* tap on a phone notification (or the in-page one): open the app on Today and show that trade */
 function openFromPush(n){let t=null;try{const raw=n&&n.data&&n.data.trade;if(raw)t=typeof raw==='string'?JSON.parse(raw):raw}catch(e){}
   if(t&&t.trade_id)pushTrade(n);
+  if(n&&n.data&&n.data.open==='info'){tab='info';IFX.seg=(n.data.kind==='summary')?'summary':'events';IFX.loaded=false;try{localStorage.setItem('v',tab)}catch(e){}scrollTo(0,0);render();return}
   tab='today';try{localStorage.setItem('v',tab)}catch(e){}try{ui.mkt='NSE';CFG.mkt='NSE'}catch(e){}scrollTo(0,0);render();
   if(t&&t.trade_id){const m0={...t,status:t.status||'WAITING_ENTRY',_src:'NSE',_live:true};m0._s=m0.status;m0._lot=LOTS[m0.symbol];
     const tryOpen=k=>{const f=(window._tt||[]).find(x=>x.trade_id===t.trade_id);if(f||k>=3){try{openTrade(adaptToday(f||m0))}catch(e){}}else setTimeout(()=>tryOpen(k+1),600)};setTimeout(()=>tryOpen(0),800)}}

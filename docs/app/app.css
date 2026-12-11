@@ -356,3 +356,23 @@ body{background-image:radial-gradient(1200px 400px at 85% -120px,color-mix(in sr
 .pr-dyn{min-height:84px}.pr-m b{white-space:nowrap}
 
 .bellb{position:relative;background:transparent;border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:16px;color:var(--fg);cursor:pointer}.bellb i{position:absolute;top:-5px;right:-5px;min-width:16px;height:16px;border-radius:8px;background:var(--bad);color:#fff;font:700 10px/16px system-ui;text-align:center;font-style:normal}
+
+/* Info tab (events, summary, watchlist, learn): information only */
+.inf-note{font-size:11.5px;color:var(--mut);margin:2px 0 6px}.inf-gen{font-size:11.5px;margin:8px 2px}
+.inf-day{margin:10px 0}.inf-h{font-size:11.5px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 4px}
+.inf-it{padding:7px 0;border-top:1px solid var(--line)}.inf-it:first-of-type{border-top:0}.inf-star{background:rgba(242,184,75,.10);border-left:3px solid var(--warn);padding-left:8px;border-radius:6px}
+.inf-res{border-color:var(--acc);color:var(--acc)}.inf-hol{margin:6px 0;padding:6px 9px;border-radius:9px;background:rgba(242,184,75,.12);color:var(--warn);font-size:12.5px}
+.inf-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.inf-chip{font-size:12px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);background:var(--panel2)}
+.inf-exp{border-color:var(--acc);color:var(--acc)}.inf-mac{border-color:var(--warn);color:var(--warn)}.inf-wc button{border:0;background:none;color:var(--mut);font-size:15px;line-height:1;padding:0 0 0 4px;cursor:pointer}
+.inf-more{margin:4px 0;border:0;background:none;color:var(--acc);font:inherit;font-size:12.5px;padding:6px 0;cursor:pointer}
+.inf-idxs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.inf-idx{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:9px 11px;display:grid;gap:1px}.inf-idx b{font-size:16px;font-variant-numeric:tabular-nums}.inf-idx span{font-size:12.5px;font-variant-numeric:tabular-nums}
+.inf-mv{padding:5px 0;font-variant-numeric:tabular-nums}.inf-wf{display:flex;gap:8px;margin:10px 0}.inf-wf input,.inf-search{flex:1;box-sizing:border-box;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;text-transform:uppercase}.inf-search{width:100%;text-transform:none;margin:8px 0}
+.inf-lsub{display:flex;gap:6px;margin:6px 0 10px}.inf-lsub button{flex:1;font:inherit;font-size:13px;font-weight:600;padding:8px 6px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--mut);cursor:pointer}.inf-lsub button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.inf-tip{background:rgba(110,168,255,.12);border-radius:12px;padding:10px 12px;margin:6px 0 10px;font-size:13.5px}.inf-tip small{display:block;color:var(--mut)}
+.inf-bar{height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:6px}.inf-bar i{display:block;height:100%;background:var(--ok)}.inf-prog{margin:0 0 10px}
+.inf-mod{display:grid;gap:3px;text-align:left;width:100%;font:inherit;color:var(--fg);cursor:pointer;margin:8px 0}.inf-les{display:flex;gap:10px;align-items:center;text-align:left;width:100%;font:inherit;color:var(--fg);cursor:pointer;margin:6px 0}
+.inf-dot{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--ok);display:grid;place-items:center;font-size:12px;font-weight:700}.inf-dot.on{background:var(--ok);color:var(--bg)}
+.inf-back{border:0;background:none;color:var(--acc);font:inherit;font-weight:600;padding:8px 0;cursor:pointer}.inf-art h3{margin:0 0 8px}.inf-art ul{padding-left:18px;margin:0 0 8px}.inf-art li{margin-bottom:7px;line-height:1.6}.inf-ex{background:var(--panel2);border-left:3px solid var(--ok);border-radius:8px;padding:9px 11px;margin-top:6px;font-size:13px;line-height:1.6}
+.inf-q{margin:8px 0}.inf-opt{display:block;width:100%;text-align:left;font:inherit;color:var(--fg);margin:6px 0;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);cursor:pointer}.inf-opt.ok{background:var(--ok);color:#04140d;border-color:var(--ok)}.inf-opt.no{background:var(--bad);color:#fff;border-color:var(--bad)}
+.inf-g{padding:8px 0;border-bottom:1px solid var(--line)}
+.tabs button{min-width:0}

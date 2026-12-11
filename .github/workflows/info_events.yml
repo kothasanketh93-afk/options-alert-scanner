@@ -1,0 +1,37 @@
+name: 'Info: evening Tomorrow alert (events, results, corporate actions)'
+# LKX information feature. NOT a trading signal and fully separate from the scanner: own data file (info/events.json in R2),
+# own schedule, push to the LKX app only. A failure here cannot affect any scanner job.
+# Two cron slots (GitHub schedules are sometimes late or skipped): the second only sends if the first did not.
+on:
+  schedule:
+    - cron: '30 14 * * 1-5'
+    - cron: '0 15 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Run even on a holiday / when already sent today (1 = yes)'
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: info-events
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests boto3 google-auth
+      - run: python scripts/info/info_events.py
+        env:
+          FORCE: ${{ github.event.inputs.force }}
+          UPSTOX_ANALYTICS_TOKEN: ${{ secrets.UPSTOX_ANALYTICS_TOKEN || secrets.UPSTOX_ACCESS_TOKEN }}
+          FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}

@@ -39,6 +39,8 @@ const inScope=t=>{const [a,b]=perRange();return t.date>=a&&t.date<=b&&(ui.sym===
 document.addEventListener('click',e=>{if(e.target.closest('[data-reset]')){ui.per='all';ui.from='';ui.to='';ui.sym='ALL';ui.strat='all';ui.ctlOpen=false;render()}});
 let lastLive='today';const isSrc=t=>t==='vm'||t==='brk'||t==='prac';
 function drawMkBar(){const b=$('#mkbar');if(!b)return;
+  const sep=tab==='info'||tab==='notif';{const e=$('#edu');if(e)e.hidden=sep}   /* the Info tab is information only: no scanner market bar or scanner banner there */
+  if(sep){b.hidden=true;b.innerHTML='';return}
   if(ui.mkt!=='NSE'&&ui.mkt!=='MCX')ui.mkt='NSE';
   const ist=new Date(Date.now()+5.5*36e5),mins=ist.getUTCHours()*60+ist.getUTCMinutes(),wk=ist.getUTCDay(),wd=wk>0&&wk<6,
     op={NSE:wd&&mins>=555&&mins<=935,MCX:wd&&mins>=540&&mins<=1425},m=ui.mkt,other=m==='NSE'?'MCX':'NSE',
