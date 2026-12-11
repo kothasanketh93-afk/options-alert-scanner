@@ -101,6 +101,44 @@ for sym in ("^NSEI", "^NSEBANK", "^BSESN", "^INDIAVIX"):
     show(f"Yahoo {sym}", get(y, f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=5d&interval=1d"),
          lambda j: {k: j["chart"]["result"][0]["meta"].get(k) for k in ("regularMarketPrice", "chartPreviousClose", "regularMarketTime")} if j.get("chart", {}).get("result") else j.get("chart"))
 
+
+# ---------------- Phase 0b: detail checks ----------------
+print("\n== DETAIL CHECKS", flush=True)
+def cnt(name, r, key=None):
+    try:
+        j = r.json(); L = j if isinstance(j, list) else (j.get(key) if key else j)
+        print(f"{name}: HTTP {r.status_code} count={len(L) if hasattr(L,'__len__') else L}", flush=True); return L
+    except Exception as e:
+        print(f"{name}: HTTP {r.status_code if r is not None else None} {type(e).__name__}", flush=True)
+for span in (1, 3, 7, 14):
+    e = today + timedelta(days=span)
+    r = get(n, f"https://www.nseindia.com/api/corporates-corporateActions?index=equities&from_date={fmt(today)}&to_date={fmt(e)}")
+    L = cnt(f"NSE corporate-actions today..+{span}d", r)
+    if span == 14 and L:
+        for x in L[:6]: print("   ", {k: x.get(k) for k in ("symbol","comp","subject","exDate","recDate")}, flush=True)
+for span in (1, 7):
+    e = today + timedelta(days=span)
+    cnt(f"NSE event-calendar today..+{span}d", get(n, f"https://www.nseindia.com/api/event-calendar?index=equities&from_date={fmt(today)}&to_date={fmt(e)}"))
+    cnt(f"NSE board-meetings today..+{span}d", get(n, f"https://www.nseindia.com/api/corporate-board-meetings?index=equities&from_date={fmt(today)}&to_date={fmt(e)}"))
+r = get(n, "https://www.nseindia.com/api/live-analysis-variations?index=gainers")
+try:
+    j = r.json(); print("gainers NIFTY block:", [(x.get("symbol"), x.get("perChange")) for x in j["NIFTY"]["data"][:5]], flush=True)
+except Exception as e: print("gainers parse", type(e).__name__, flush=True)
+r = get(n, "https://www.nseindia.com/api/live-analysis-variations?index=loosers")
+try:
+    j = r.json(); print("loosers NIFTY block:", [(x.get("symbol"), x.get("perChange")) for x in j["NIFTY"]["data"][:5]], flush=True)
+except Exception as e: print("loosers parse", type(e).__name__, flush=True)
+r = get(n, "https://www.nseindia.com/api/allIndices")
+try:
+    for x in r.json()["data"]:
+        if x.get("index") in ("NIFTY 50","NIFTY BANK","INDIA VIX"): print("allIndices:", x.get("index"), x.get("last"), x.get("percentChange"), x.get("previousClose"), flush=True)
+except Exception as e: print("allIndices parse", type(e).__name__, flush=True)
+if tok:
+    r = get(u, "https://api.upstox.com/v2/market-quote/quotes", params={"instrument_key": "NSE_INDEX|Nifty 50,NSE_INDEX|Nifty Bank,BSE_INDEX|SENSEX,NSE_INDEX|India VIX"})
+    try:
+        for k, v in r.json()["data"].items(): print("upstox:", k, v.get("last_price"), v.get("net_change"), (v.get("ohlc") or {}).get("close"), flush=True)
+    except Exception as e: print("upstox parse", type(e).__name__, flush=True)
+
 print("\n== SUMMARY", flush=True)
 for name, ok in results:
     print(("WORKS  " if ok else "BLOCKED"), name, flush=True)
