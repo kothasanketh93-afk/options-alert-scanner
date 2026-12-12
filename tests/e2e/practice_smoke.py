@@ -48,7 +48,7 @@ async def main():
             await r.continue_()
         await pg.route('**/*', route)
         await pg.goto(base + '/index.html'); await pg.wait_for_timeout(500)
-        await pg.evaluate("localStorage.removeItem('prac_v1')"); await pg.evaluate('start()'); await pg.wait_for_timeout(1200)
+        await pg.evaluate("localStorage.removeItem('prac_v1');localStorage.setItem('cfg',JSON.stringify({hide:{}}))"); await pg.evaluate("location.reload()"); await pg.wait_for_timeout(600); await pg.evaluate('start()'); await pg.wait_for_timeout(1200)
         await pg.click('[data-src="prac"]'); await pg.wait_for_timeout(1500)
         txt = await pg.inner_text('#view')
         check('LIVE' in txt, 'feed shows LIVE')

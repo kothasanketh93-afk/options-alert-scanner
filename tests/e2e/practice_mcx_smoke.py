@@ -48,7 +48,7 @@ async def main():
             await r.continue_()
         await pg.route('**/*', route)
         await pg.goto(base + '/index.html'); await pg.wait_for_timeout(500)
-        await pg.evaluate("localStorage.removeItem('prac_v1')"); await pg.evaluate('start()'); await pg.wait_for_timeout(1200)
+        await pg.evaluate("localStorage.removeItem('prac_v1');localStorage.setItem('cfg',JSON.stringify({hide:{}}))"); await pg.evaluate("location.reload()"); await pg.wait_for_timeout(600); await pg.evaluate('start()'); await pg.wait_for_timeout(1200)
         await pg.evaluate("ui.mkt='MCX';render()"); await pg.wait_for_timeout(500)
         check(await pg.locator('[data-src="prac"]').count() == 1, 'Practice button visible in MCX mode')
         check(await pg.locator('[data-src="brk"]').count() == 0, 'broker Trade button still hidden in MCX mode')
