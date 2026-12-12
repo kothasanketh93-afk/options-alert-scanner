@@ -55,13 +55,15 @@ function openFromPush(n){let t=null;try{const raw=n&&n.data&&n.data.trade;if(raw
   tab='today';try{localStorage.setItem('v',tab)}catch(e){}try{ui.mkt='NSE';CFG.mkt='NSE'}catch(e){}scrollTo(0,0);render();
   if(t&&t.trade_id){const m0={...t,status:t.status||'WAITING_ENTRY',_src:'NSE',_live:true};m0._s=m0.status;m0._lot=LOTS[m0.symbol];
     const tryOpen=k=>{const f=(window._tt||[]).find(x=>x.trade_id===t.trade_id);if(f||k>=3){try{openTrade(adaptToday(f||m0))}catch(e){}}else setTimeout(()=>tryOpen(k+1),600)};setTimeout(()=>tryOpen(0),800)}}
+/* in-app toasts only while a market session can be running; opening the app on a weekend or after hours must not replay the last session's updates as 'new' (they stay in the bell history/Today) */
+function pollLiveHrs(){const d=new Date(Date.now()+5.5*3600e3),w=d.getUTCDay(),mi=d.getUTCHours()*60+d.getUTCMinutes();return w>=1&&w<=5&&mi>=9*60+10&&mi<=23*60+35}
 async function pollAlerts(){try{
   stale=false;const [n,m]=await Promise.all([loadState(''),loadState('mcx/')]);const cur={};hbUpdate(n,m);
   const add=(src,o,live)=>Object.values(o||{}).forEach(t=>{if(!t.trade_id)return;if(asOn(t.strategy))cur[t.trade_id]={st:stat(t),t,src}});
   if(n){add('NSE',n.s.trades,true);['shadow_trades','fib_pivot_shadow_trades','orb_pivot_shadow_trades','sweep_shadow_trades','rfp_shadow_trades','lab_shadow_trades'].forEach(k=>add('NSE',n.s[k],false))}
   if(m)add('MCX',m.s.mcx_shadow_trades,false);
   let prev=null;try{prev=JSON.parse(localStorage.getItem('seen')||'null')}catch(e){}
-  const day=(n||m||{}).date;if(prev&&prev.day===day){const ev=[];for(const [id,c] of Object.entries(cur)){const o=prev.m[id],lab=`${c.t.symbol} ${c.t.strike||''} ${c.t.direction} · ${nm(c.t.strategy)}`;
+  const day=(n||m||{}).date;if(prev&&prev.day===day&&day===istDate(0)&&pollLiveHrs()){const ev=[];for(const [id,c] of Object.entries(cur)){const o=prev.m[id],lab=`${c.t.symbol} ${c.t.strike||''} ${c.t.direction} · ${nm(c.t.strategy)}`;
       if(o===undefined&&c.st!=='NOT_ENTERED')ev.push(['New alert · '+c.src,lab,c,'']);
       else if(o!==undefined&&o!==c.st&&MSG[c.st])ev.push([MSG[c.st][0]+' · '+c.src,lab,c,MSG[c.st][1]])}
     if(Date.now()-(window.__pushSeen||0)<180000){/* the phone push already toasted this moment */}
