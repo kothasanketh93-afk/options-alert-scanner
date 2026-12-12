@@ -183,6 +183,7 @@ def push_all(make_message, tag: str) -> int:
         log(f"push setup failed: {type(exc).__name__}: {str(exc)[:120]}")
         return 0
     sent = 0
+    dead = []
     for d in devices:
         if not d.get("token"):
             continue
@@ -200,10 +201,31 @@ def push_all(make_message, tag: str) -> int:
                 sent += 1
             else:
                 log(f"FCM rejected ({r.status_code}) for device ...{d['token'][-6:]}")
+                if r.status_code == 404 and "UNREGISTERED" in r.text.upper():
+                    dead.append(d["token"])   # uninstalled app / rotated token: will never work again
         except Exception as exc:
             log(f"FCM send failed: {type(exc).__name__}")
     log(f"push '{tag}': {sent}/{len(devices)} device(s)")
+    if dead:
+        prune_devices(dead)
     return sent
+
+
+def prune_devices(dead_tokens) -> int:
+    """Remove tokens FCM reported as UNREGISTERED from push/devices.json (re-reads first so a device that registered
+    meanwhile is kept). Never raises. Only touches the push registry, nothing about the scanner."""
+    try:
+        doc = r2_get_json("push/devices.json", {}) or {}
+        devs = doc.get("devices", [])
+        keep = [d for d in devs if d.get("token") not in set(dead_tokens)]
+        if len(keep) != len(devs):
+            doc["devices"] = keep
+            r2_put_json("push/devices.json", doc)
+        log(f"pruned {len(devs) - len(keep)} dead device token(s); {len(keep)} remain")
+        return len(devs) - len(keep)
+    except Exception as exc:
+        log(f"prune failed: {type(exc).__name__}")
+        return 0
 
 
 def watchlists() -> dict:
