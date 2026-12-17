@@ -40,11 +40,12 @@ async def main():
                 for t in ['today', 'days', 'strat', 'insight', 'settings']:
                     await pg.click(f'.tabs button[data-v="{t}"]'); await pg.wait_for_timeout(800)
                     check(len(await pg.inner_html('#view')) > 200, f'tab {t} renders')
-                lc = await pg.evaluate("(()=>{CFG.capital=20000;CFG.lossPct=2;return lotChip(100,80,65)})()")
-                check('6,500' in lc and '1,300' in lc and 'warn' in lc and 'risk limit' in lc.lower().replace('మీ రిస్క్ పరిమితి మించింది','risk limit'), f'lot chip shows cost, SL loss and warns above limit')
+                lc = await pg.evaluate("(()=>{CFG.capital=20000;CFG.lossPct=2;return lotChip(100,80,65,130,160)})()")
+                check('6,500' in lc and '1,300' in lc and '1,950' in lc and '3,900' in lc and 'warn' in lc and 'risk limit' in lc.lower().replace('మీ రిస్క్ పరిమితి మించింది','risk limit'), f'lot chip shows cost, SL loss and warns above limit')
                 check(await pg.evaluate("lotChip(null,null,65)")=='' , 'lot chip empty without price')
                 await pg.click('.tabs button[data-v="today"]'); await pg.wait_for_timeout(800)
                 check(await pg.evaluate("!!document.getElementById('trendb')"), 'trend badge slot present on Today')
+                await pg.click('.tabs button[data-v="settings"]'); await pg.wait_for_timeout(800)
                 await pg.wait_for_timeout(800); ut = await pg.inner_text('#upd'); check('Latest APK' in ut and '1 Dec' in ut, f'updates card shows APK date: {ut[:90]!r}')
                 # CSV export
                 async with pg.expect_download() as d:
