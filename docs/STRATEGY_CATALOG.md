@@ -12,14 +12,10 @@ Per-bar record of which patterns/strategies fired: `ledger/pattern_tape/YYYY-MM-
 | scanner_conditions | Main scanner (conditions-based) | multi-factor | ITM/ATM/OTM strikes pass hard gates (EMA, VWAP, volume, OI build-up, liquidity, R:R, delta, theta, premium range), direction confirmations >=2/4 incl. structural EMA confirmation, chase/extension filters, Options Intelligence, spread cap. | `scripts/scanner.py` | Shadow sample n=17 (scores did not separate winners/losers); no validated edge. |
 | early_breakout | Early institutional breakout | breakout | Early-session breakout with institutional/base/momentum sub-scores (its own score floor is now optional). | `scripts/app/engines/early_breakout/` | No validated edge. |
 
-## shadow (4)
+## shadow (0)
 
 | id | name | family | rules | where | evidence |
 |---|---|---|---|---|---|
-| orb15 | ORB15 (opening range 15 min) | breakout | First 5m close beyond the first-15-minute high/low; stop 1.0xATR, target 2.0xATR. | `scripts/app/engines/orb_pivot/signals.py` | Underlying-level research only (58-month backtest, +0.05..+0.15R before option costs). |
-| pivot_break | Classic pivot break (R1/S1) | breakout | First fresh 5m close through R1 (CE) or S1 (PE) of prior-day pivots with confirming candle colour. | `scripts/app/engines/orb_pivot/signals.py` | Underlying-level research only. |
-| pdhl_retest | PDH/PDL breakout + retest | breakout-retest | Strong breakout close beyond previous-day high/low, retest within 12 candles that holds, EMA9/21 aligned; index options only. | `scripts/app/engines/orb_pivot/signals.py (detect_pdhl_retest)` | Option backtest S3: n=41, 36.6% hit, -Rs137/trade; regime-filtered n=14, 50% (too small). |
-| fib_pivot | Fibonacci pivot | pivot | Fib pivot levels shadow engine. | `scripts/app/engines/fib_pivot/` | No evidence collected; candidate to retire. |
 
 ## research (10)
 
@@ -36,26 +32,10 @@ Per-bar record of which patterns/strategies fired: `ledger/pattern_tape/YYYY-MM-
 | S9 | Support & Resistance Reversal | reversal | Reversal at prior-day/5-day/opening-range levels with VWAP context. | `research/nifty15/strategies.py` | n=206, 34%, -Rs191. |
 | S10 | Inside Bar / NR7 Breakout | volatility-breakout | Narrow-range / inside-bar compression breakout. | `research/nifty15/strategies.py` | n=340, 33.5%, -Rs191. |
 
-## signal-lab (16)
+## signal-lab (0)
 
 | id | name | family | rules | where | evidence |
 |---|---|---|---|---|---|
-| lab:orb15_gap | orb15_gap | lab | ORB15 aligned with the opening gap | `scripts/signal_lab.py` | Collecting live data (ledger/signal_lab.csv); underlying-level, before option costs. |
-| lab:orb15_gap_trend | orb15_gap_trend | lab | ORB15 + gap + 15m EMA trend | `scripts/signal_lab.py` | Collecting live data (ledger/signal_lab.csv); underlying-level, before option costs. |
-| lab:pivot_break | pivot_break | lab | R1/S1 pivot break | `scripts/signal_lab.py` | Collecting live data (ledger/signal_lab.csv); underlying-level, before option costs. |
-| lab:pdhl_gap | pdhl_gap | lab | PDH/PDL break aligned with gap | `scripts/signal_lab.py` | Collecting live data (ledger/signal_lab.csv); underlying-level, before option costs. |
-| lab:camarilla_h3l3 | camarilla_h3l3 | lab | Camarilla H3/L3 reversal | `scripts/signal_lab.py` | Collecting live data (ledger/signal_lab.csv); underlying-level, before option costs. |
-| lab:camarilla_h4l4 | camarilla_h4l4 | lab | Camarilla H4/L4 breakout | `scripts/signal_lab.py` | Collecting live data (ledger/signal_lab.csv); underlying-level, before option costs. |
-| lab:cpr_narrow | cpr_narrow | lab | Narrow CPR breakout | `scripts/signal_lab.py` | Collecting live data (ledger/signal_lab.csv); underlying-level, before option costs. |
-| lab:squeeze_gap_trend | squeeze_gap_trend | lab | Volatility squeeze + gap + trend | `scripts/signal_lab.py` | Collecting live data (ledger/signal_lab.csv); underlying-level, before option costs. |
-| lab:engulf_gap_trend | engulf_gap_trend | lab | Engulfing candle + gap + trend | `scripts/signal_lab.py` | Collecting live data (ledger/signal_lab.csv); underlying-level, before option costs. |
-| lab:ema_cross_5m | ema_cross_5m | lab | 5m EMA9/21 cross | `scripts/signal_lab.py` | Collecting live data (ledger/signal_lab.csv); underlying-level, before option costs. |
-| lab:composite_ema_rsi_macd | composite_ema_rsi_macd | lab | Close above EMA21 + RSI>50 + MACD histogram turn | `scripts/signal_lab.py` | Collecting live data (ledger/signal_lab.csv); underlying-level, before option costs. |
-| lab:rsi_reversion | rsi_reversion | lab | RSI 30/70 re-entry | `scripts/signal_lab.py` | Collecting live data (ledger/signal_lab.csv); underlying-level, before option costs. |
-| lab:bollinger_squeeze | bollinger_squeeze | lab | Bollinger band-width squeeze breakout | `scripts/signal_lab.py` | Collecting live data (ledger/signal_lab.csv); underlying-level, before option costs. |
-| lab:bollinger_fade | bollinger_fade | lab | Bollinger band re-entry fade | `scripts/signal_lab.py` | Collecting live data (ledger/signal_lab.csv); underlying-level, before option costs. |
-| lab:inside_bar | inside_bar | lab | Inside-bar breakout | `scripts/signal_lab.py` | Collecting live data (ledger/signal_lab.csv); underlying-level, before option costs. |
-| lab:ema_pullback | ema_pullback | lab | EMA21 pullback in trend | `scripts/signal_lab.py` | Collecting live data (ledger/signal_lab.csv); underlying-level, before option costs. |
 
 ## Candlestick patterns
 

@@ -1551,31 +1551,8 @@ CANDLESTICK_CONFIDENCE_PENALTY_PCT = 0.10   # 10% multiplicative score reduction
 # docstring for the specific reproduction.
 # =============================================================================
 
-# --- Fibonacci Pivot Shadow Engine (app/engines/fib_pivot/, added 2026-10-30) ---
-# SHADOW-ONLY: see that package's __init__.py docstring for why. Off
-# switch, same "opt-in, off by default" posture would be wrong here on
-# purpose -- shadow collection should start immediately since this
-# strategy has zero data of its own yet; True is the deliberate default.
-FIB_PIVOT_SHADOW_MODE_ENABLED = True
-FIB_PIVOT_CANDLE_INTERVAL = "15minute"   # reel showed 5 or 15 min; 15 chosen as the default (fewer, less noisy signals)
-FIB_PIVOT_CANDLE_FETCH_COUNT = 30        # enough warmup for EMA9 and ATR(14) plus the 2-candle cross check
-FIB_PIVOT_EMA_PERIOD = 9
-FIB_PIVOT_MIN_RR = 1.5                   # same floor spirit as DECISION_ENGINE_MIN_RR, tighter than EARLY_BREAKOUT_MIN_RR
-
-# Fib pivot EXPERIMENT variants (2026-11-18). Shadow-only, new strategy names, baseline 'fib_pivot' above is untouched.
-# Each variant changes exactly one thing vs baseline so results are comparable. Never auto-promoted; no Telegram.
-FIB_PIVOT_VARIANTS_ENABLED = True
-FIB_PIVOT_VARIANTS = (
-    {"name": "fib_pivot_ema20", "ema": 20},
-    {"name": "fib_pivot_5m", "interval": "5minute", "fetch_count": 60},
-    {"name": "fib_pivot_retest", "mode": "retest"},
-    {"name": "fib_pivot_itm1", "moneyness": "ITM1"},
-    {"name": "fib_pivot_4d", "pivot_days": 4},   # pivots of the previous 4 days (reel: "number of pivots back = 4")
-)
-
 # --- ORB15 + classic pivot-break SHADOW engines (app/engines/orb_pivot/, added 2026-10-31) ---
 # Shadow-only (never Telegram). Rules come from the 58-month 5m backtest; see that package's docstring.
-ORB_PIVOT_SHADOW_MODE_ENABLED = True
 ORB_PIVOT_CANDLE_INTERVAL = "5minute"
 ORB_PIVOT_CANDLE_FETCH_COUNT = 80
 ORB_PIVOT_SYMBOLS = ["NIFTY", "BANKNIFTY"]   # the backtest covered only these two
@@ -1586,7 +1563,6 @@ PDHL_TARGET_ATR_MULT = 1.5   # PDH/PDL breakout+retest (added 2026-10-31, shadow
 
 # VWAP scalp (2026-11-21, shadow only, stored with the orb_pivot shadow trades). 5-min candles (finest the broker layer supports for the
 # underlying). Tight stop/target (x ATR) for scalping; max trades per symbol per day, one open at a time. Tune AFTER seeing results.
-VWAP_SCALP_ENABLED = True
 VWAP_SCALP_SYMBOLS = ["NIFTY", "BANKNIFTY"]
 VWAP_SCALP_TARGET_ATR_MULT = 0.6
 VWAP_SCALP_STOP_ATR_MULT = 0.5
@@ -1677,7 +1653,6 @@ RUN_GAP_ALERT_MIN = 20   # raised from 15: a 15-minute external schedule must no
 
 # --- Liquidity-sweep (+FVG) SHADOW engine (app/engines/sweep_reversal/, added 2026-11-04) ---
 # Index options only; rules fixed in signals.py (do not tune on results). Shadow only, never live.
-SWEEP_SHADOW_ENABLED = True
 SWEEP_SYMBOLS = ["NIFTY", "BANKNIFTY", "MIDCPNIFTY", "SENSEX"]
 SWEEP_CANDLE_INTERVAL = "5minute"
 SWEEP_CANDLE_FETCH_COUNT = 80
@@ -1729,7 +1704,6 @@ TELEGRAM_EOD_ONLY = True
 
 # Regime-First Pullback (RFP): shadow-only strategy designed 2026-11-26 (rfp.py). Never alerts the live channel; results go to
 # state["rfp_shadow_trades"] (NSE) / mcx_shadow_trades (MCX, strategy "rfp"). Fixed rules; acceptance test is in rfp.py.
-RFP_SHADOW_ENABLED = True
 
 # 2026-11-26 (user): live trade alerts go to Telegram again even while TELEGRAM_EOD_ONLY is on. Only the main scanner's live
 # trade lifecycle messages (new alert, entry, T1, T2, SL, ...) are let through; shadow notices, charts and reports stay as they were.

@@ -10,25 +10,11 @@ import sys
 STATUS_LIVE, STATUS_SHADOW, STATUS_LAB, STATUS_RESEARCH = "live-alert", "shadow", "signal-lab", "research"
 
 STRATEGIES = [
-    # --- live / shadow engines in the app ---
+    # --- engines kept in the app: main scanner (+ its trade_score shadow) and the live Early Breakout engine ---
     dict(id="scanner_conditions", name="Main scanner (conditions-based)", status=STATUS_LIVE, family="multi-factor",
          rules="ITM/ATM/OTM strikes pass hard gates (EMA, VWAP, volume, OI build-up, liquidity, R:R, delta, theta, premium range), "
                "direction confirmations >=2/4 incl. structural EMA confirmation, chase/extension filters, Options Intelligence, spread cap.",
          where="scripts/scanner.py", evidence="Shadow sample n=17 (scores did not separate winners/losers); no validated edge."),
-    dict(id="orb15", name="ORB15 (opening range 15 min)", status=STATUS_SHADOW, family="breakout",
-         rules="First 5m close beyond the first-15-minute high/low; stop 1.0xATR, target 2.0xATR.",
-         where="scripts/app/engines/orb_pivot/signals.py", evidence="Underlying-level research only (58-month backtest, +0.05..+0.15R before option costs)."),
-    dict(id="pivot_break", name="Classic pivot break (R1/S1)", status=STATUS_SHADOW, family="breakout",
-         rules="First fresh 5m close through R1 (CE) or S1 (PE) of prior-day pivots with confirming candle colour.",
-         where="scripts/app/engines/orb_pivot/signals.py", evidence="Underlying-level research only."),
-    dict(id="pdhl_retest", name="PDH/PDL breakout + retest", status=STATUS_SHADOW, family="breakout-retest",
-         rules="Strong breakout close beyond previous-day high/low, retest within 12 candles that holds, EMA9/21 aligned; index options only.",
-         where="scripts/app/engines/orb_pivot/signals.py (detect_pdhl_retest)", evidence="Option backtest S3: n=41, 36.6% hit, -Rs137/trade; regime-filtered n=14, 50% (too small)."),
-    dict(id="vwap_scalp", name="VWAP scalp", status=STATUS_SHADOW, family="vwap",
-         rules="5m: VWAP not falling, previous candle touched/crossed VWAP, bullish trigger closes above VWAP and prior high (PE mirror). Stop 0.5 ATR, target 0.6 ATR; NIFTY/BANKNIFTY; max 4/day.",
-         where="scripts/app/engines/orb_pivot/signals.py (detect_vwap_scalp)", evidence="New 2026-11-21; no data yet."),
-    dict(id="fib_pivot", name="Fibonacci pivot", status=STATUS_SHADOW, family="pivot", rules="Fib pivot levels shadow engine.",
-         where="scripts/app/engines/fib_pivot/", evidence="No evidence collected; candidate to retire."),
     dict(id="early_breakout", name="Early institutional breakout", status=STATUS_LIVE, family="breakout",
          rules="Early-session breakout with institutional/base/momentum sub-scores (its own score floor is now optional).",
          where="scripts/app/engines/early_breakout/", evidence="No validated edge."),
@@ -60,19 +46,8 @@ STRATEGIES = [
     dict(id="S10", name="Inside Bar / NR7 Breakout", status=STATUS_RESEARCH, family="volatility-breakout",
          rules="Narrow-range / inside-bar compression breakout.", where="research/nifty15/strategies.py", evidence="n=340, 33.5%, -Rs191."),
 ]
-# Signal-Lab (underlying-level, scripts/signal_lab.py, first signal per day, stop 1xATR, targets 1.5/2.0xATR)
-for _n, _d in [
-    ("orb15_gap", "ORB15 aligned with the opening gap"), ("orb15_gap_trend", "ORB15 + gap + 15m EMA trend"),
-    ("pivot_break", "R1/S1 pivot break"), ("pdhl_gap", "PDH/PDL break aligned with gap"),
-    ("camarilla_h3l3", "Camarilla H3/L3 reversal"), ("camarilla_h4l4", "Camarilla H4/L4 breakout"),
-    ("cpr_narrow", "Narrow CPR breakout"), ("squeeze_gap_trend", "Volatility squeeze + gap + trend"),
-    ("engulf_gap_trend", "Engulfing candle + gap + trend"), ("ema_cross_5m", "5m EMA9/21 cross"),
-    ("composite_ema_rsi_macd", "Close above EMA21 + RSI>50 + MACD histogram turn"),
-    ("rsi_reversion", "RSI 30/70 re-entry"), ("bollinger_squeeze", "Bollinger band-width squeeze breakout"),
-    ("bollinger_fade", "Bollinger band re-entry fade"), ("inside_bar", "Inside-bar breakout"),
-    ("ema_pullback", "EMA21 pullback in trend")]:
-    STRATEGIES.append(dict(id=f"lab:{_n}", name=_n, status=STATUS_LAB, family="lab", rules=_d, where="scripts/signal_lab.py",
-                           evidence="Collecting live data (ledger/signal_lab.csv); underlying-level, before option costs."))
+# 2026-12-17: NSE shadow engines (Fib pivot + variants, ORB/pivot/PDHL/VWAP scalp, sweep family, RFP, Signal-Lab) were removed from the code
+# at the owner's request. History stays in ledger/outcomes.csv. MCX scanner is unchanged.
 
 PATTERNS = [  # scripts/candlestick_patterns.py
     ("Doji", "neutral", "Body <=10% of range: indecision."), ("Spinning Top", "neutral", "Small body (<=35%) with wicks both sides."),
