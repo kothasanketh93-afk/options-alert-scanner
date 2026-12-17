@@ -43,8 +43,13 @@ import config
 import trade_score
 from config import SUMMARY_HHMM
 from app.engines import early_breakout as early_breakout_engine
+from app.engines import fib_pivot as fib_pivot_engine
+from app.engines.orb_pivot import engine as orb_pivot_engine
+import rfp_nse
+from app.engines.sweep_reversal import engine as sweep_engine
 import market_context
 import outcomes_ledger
+import signal_lab_runner
 import microstructure_runner
 import risk_guard
 import run_gap
@@ -1108,8 +1113,40 @@ def main():
         except Exception as exc:
             log.error("Early Breakout Engine step failed (%s: %s) -- continuing with "
                        "the rest of this run.", type(exc).__name__, exc, exc_info=True)
+        try:
+            create_fib_pivot_shadow_candidates(state, now)
+        except Exception as exc:
+            log.error("Fib Pivot Shadow Engine step failed (%s: %s) -- "
+                       "continuing with the rest of this run.",
+                       type(exc).__name__, exc, exc_info=True)
         run_tracker_step(state, now)
         run_shadow_tracker_step(state, now)
+        try:
+            run_fib_pivot_shadow_step(state, now)
+        except Exception as exc:
+            log.error("Fib Pivot shadow tracker step failed (%s: %s) -- continuing.",
+                       type(exc).__name__, exc, exc_info=True)
+        try:
+            create_orb_pivot_shadow_candidates(state, now)
+            run_orb_pivot_shadow_step(state, now)
+        except Exception as exc:
+            log.error("ORB/Pivot shadow step failed (%s: %s) -- continuing with the rest of this run.",
+                       type(exc).__name__, exc, exc_info=True)
+
+        try:
+            create_rfp_shadow_candidates(state, now)
+            run_rfp_shadow_step(state, now)
+        except Exception as exc:
+            log.error("RFP shadow step failed (%s: %s) -- continuing with the rest of this run.",
+                       type(exc).__name__, exc, exc_info=True)
+
+        try:
+            create_sweep_shadow_candidates(state, now)
+            run_sweep_shadow_step(state, now)
+        except Exception as exc:
+            log.error("Sweep shadow step failed (%s: %s) -- continuing with the rest of this run.",
+                       type(exc).__name__, exc, exc_info=True)
+
         try:
             run_ghost_view_step(state, now)
         except Exception as exc:
@@ -1182,6 +1219,11 @@ def main():
     except Exception as exc:
         log.error("Weekly report failed (%s: %s) -- continuing.", type(exc).__name__, exc)
     try:
+        signal_lab_runner.collect_once(
+            state, now, state_mod.STATE_CLONE_DIR / "ledger" / "signal_lab.csv")
+    except Exception as exc:
+        log.error("Signal lab failed (%s: %s) -- continuing.", type(exc).__name__, exc)
+    try:
         microstructure_runner.collect_once(
             state, now, state_mod.STATE_CLONE_DIR / "ledger" / "microstructure")
     except Exception as exc:
@@ -1228,32 +1270,392 @@ def main():
 
 
 
+def _next_fib_pivot_trade_id(state: dict, symbol: str, direction: str, alert_dt: datetime) -> str:
+    """
+    Fibonacci Pivot Shadow Engine (app/engines/fib_pivot/, added
+    2026-10-30) -- mirrors _next_early_breakout_trade_id()'s pattern
+    exactly: own "FIBPIVOT-" prefix, own per-symbol+direction sequence
+    counter in the SAME state["next_seq"] dict under a key namespace
+    ("FIBPIVOT-{symbol}-{direction}") that can never collide with the
+    main engine's or the Early Breakout Engine's own keys.
+    """
+    key = f"FIBPIVOT-{symbol}-{direction}"
+    seq = state["next_seq"].get(key, 0) + 1
+    state["next_seq"][key] = seq
+    return f"FIBPIVOT-{symbol}-{direction}-{alert_dt.strftime('%Y%m%d')}-{alert_dt.strftime('%H%M')}-{seq:02d}"
 
 
+def _dispatch_fib_pivot_shadow_events(trade: dict, events: list):
+    """
+    Fibonacci Pivot Shadow Engine counterpart to
+    _dispatch_shadow_tracker_events() -- SAME event types from the SAME
+    tracker.process_trade_candles() call, but every log line uses the
+    "FIBPIVOT_SHADOW_" prefix instead of "SHADOW_", so this strategy's
+    forward-collected data can NEVER be accidentally mixed into the
+    already-analyzed main-engine shadow dataset (N=139, this session's
+    own analysis) by a future log-scraping script that greps for
+    "SHADOW_OUTCOME_". There is no Telegram call anywhere in this
+    function, by design -- same structural guarantee
+    _dispatch_shadow_tracker_events() relies on.
+
+    Deliberately simpler than _dispatch_shadow_tracker_events(): no
+    SHADOW_TIMEOUT_EXTENSION_ENABLED-style multi-day extension here yet.
+    An EOD_CLOSED candle just logs a final TIMEOUT outcome. This is a
+    conscious scope cut, not an oversight -- see this function's own
+    "known simplification" note below -- and can be added later once
+    there's a reason to believe the extra complexity is worth it for
+    THIS strategy specifically.
+    """
+    for event in events:
+        etype = event["type"]
+        if etype == "ENTRY_ACTIVATED":
+            log.info("FIBPIVOT_SHADOW_ENTRY_ACTIVATED %s %s strike=%s candidate_id=%s",
+                     trade["symbol"], trade["direction"], trade["strike"], trade.get("candidate_id"))
+        elif etype == "T1_HIT":
+            mins = tracker.compute_time_taken(trade["actual_entry_time"], trade["t1_hit_time"])
+            trade["time_to_target_1_minutes"] = mins
+            log.info("FIBPIVOT_SHADOW_OUTCOME_T1_FIRST %s %s strike=%s candidate_id=%s time_to_t1_minutes=%s",
+                     trade["symbol"], trade["direction"], trade["strike"], trade.get("candidate_id"), mins)
+        elif etype == "T2_HIT":
+            mins = tracker.compute_time_taken(trade["actual_entry_time"], trade["t2_hit_time"])
+            trade["time_to_target_2_minutes"] = mins
+            log.info("FIBPIVOT_SHADOW_OUTCOME_T2_FIRST %s %s strike=%s candidate_id=%s time_to_t2_minutes=%s",
+                     trade["symbol"], trade["direction"], trade["strike"], trade.get("candidate_id"), mins)
+        elif etype == "SL_HIT":
+            mins = tracker.compute_time_taken(trade["actual_entry_time"], trade["sl_hit_time"])
+            trade["time_to_stop_minutes"] = mins
+            log.info("FIBPIVOT_SHADOW_OUTCOME_SL_FIRST %s %s strike=%s candidate_id=%s time_to_sl_minutes=%s",
+                     trade["symbol"], trade["direction"], trade["strike"], trade.get("candidate_id"), mins)
+        elif etype == "NOT_ENTERED":
+            log.info("FIBPIVOT_SHADOW_OUTCOME_NOT_ENTERED %s %s strike=%s candidate_id=%s",
+                     trade["symbol"], trade["direction"], trade["strike"], trade.get("candidate_id"))
+        elif etype == "EOD_CLOSED":
+            # Known simplification (see docstring above): no multi-day
+            # extension yet -- an EOD_CLOSED candle finalizes as TIMEOUT
+            # every time.
+            log.info("FIBPIVOT_SHADOW_OUTCOME_TIMEOUT %s %s strike=%s candidate_id=%s",
+                     trade["symbol"], trade["direction"], trade["strike"], trade.get("candidate_id"))
+        elif etype in ("AMBIGUOUS", "AMBIGUOUS_AFTER_T1"):
+            log.info("FIBPIVOT_SHADOW_OUTCOME_AMBIGUOUS %s %s strike=%s candidate_id=%s",
+                     trade["symbol"], trade["direction"], trade["strike"], trade.get("candidate_id"))
         # TRAILING_SL_ADJUSTED: not logged as a distinct outcome line, same
         # reasoning as _dispatch_shadow_tracker_events()'s own comment --
         # it isn't terminal, and tracker.py already updates trade["stop_loss"]
         # in place regardless of whether this function logs it.
 
 
+def create_fib_pivot_shadow_candidates(state: dict, now: datetime):
+    """
+    Fibonacci Pivot Shadow Engine (app/engines/fib_pivot/, added
+    2026-10-30). Mirrors create_shadow_candidates()'s structure, but:
+
+      - reads from fib_pivot_engine.detect_all_fib_pivot_setups()
+        instead of scanner.get_shadow_candidates() -- a completely
+        separate detection pipeline (its own EMA9 + Fibonacci-pivot +
+        close-confirmation logic, see that package's engine.py)
+      - stores results in state["fib_pivot_shadow_trades"], NEVER
+        state["shadow_trades"] or state["trades"] -- this is the single
+        line that keeps this strategy's forward data fully isolated
+        from both the live-alert path and the already-validated
+        Phase-2 shadow dataset.
+      - uses display labels that do NOT consume
+        state_mod.next_display_number() -- that counter numbers
+        Telegram-facing "Trade N" labels for the live engine and Early
+        Breakout Engine; this engine never sends Telegram, so it must
+        not perturb that shared sequence.
+
+    No-op entirely unless config.FIB_PIVOT_SHADOW_MODE_ENABLED is True.
+    Same dedup rule as create_shadow_candidates(): a candidate_id
+    already open (non-terminal) in fib_pivot_shadow_trades is not
+    recreated; one that already resolved to a terminal status IS
+    allowed to fire again later (a genuinely new occurrence).
+    """
+    if not config.FIB_PIVOT_SHADOW_MODE_ENABLED:
+        return
+
+    try:
+        candidates = fib_pivot_engine.detect_all_fib_pivot_setups()
+    except Exception as exc:
+        # Same isolation posture as run_early_breakout_step()'s own
+        # try/except in main() below -- a bug in this brand-new, as-yet
+        # unvalidated engine must never affect the live engine, the
+        # Early Breakout Engine, or the existing shadow dataset.
+        log.error("Fib Pivot Shadow Engine: detect_all_fib_pivot_setups() failed (%s: %s) -- "
+                   "skipping this cycle.", type(exc).__name__, exc, exc_info=True)
+        return
+
+    if not candidates:
+        return
+
+    fib_pivot_shadow_trades = state.setdefault("fib_pivot_shadow_trades", {})
+    active_candidate_ids = {
+        t.get("candidate_id") for t in fib_pivot_shadow_trades.values()
+        if t["status"] not in TERMINAL_STATUSES
+    }
+
+    for candidate in candidates:
+        candidate_id = f"{candidate['symbol']}:{candidate['direction']}:{candidate['strike']}:{candidate['expiry']}"
+        if candidate.get("strategy", "fib_pivot") != "fib_pivot":
+            candidate_id = f"{candidate['strategy']}:{candidate_id}"  # variants never collide with the baseline's ids
+        if candidate_id in active_candidate_ids:
+            log.info("FIBPIVOT_SHADOW_CANDIDATE_DUPLICATE_SKIPPED candidate_id=%s -- already tracked, not terminal",
+                      candidate_id)
+            continue
+
+        trade_id = _next_fib_pivot_trade_id(state, candidate["symbol"], candidate["direction"], now)
+        display_label = f"FibPivotShadow {len(fib_pivot_shadow_trades) + 1}"
+        trade = new_trade_record(candidate, trade_id, now, display_label)
+        trade["probability_status"] = "shadow_only"
+        trade["execution_mode"] = "shadow"
+        trade["live_alert_sent"] = False
+        trade["candidate_id"] = candidate_id
+        trade["engine"] = "fib_pivot"
+
+        fib_pivot_shadow_trades[trade_id] = trade
+        active_candidate_ids.add(candidate_id)
+        log.info(
+            "FIBPIVOT_SHADOW_CANDIDATE_CREATED trade_id=%s %s %s strike=%s candidate_id=%s "
+            "pivot_level=%s trade_score=%s/100",
+            trade_id, trade["symbol"], trade["direction"], trade["strike"], candidate_id,
+            candidate.get("pivot_level_name"), trade["trade_score"],
+        )
+        shadow_notify.notify_created(state, trade, now)
 
 
+def run_fib_pivot_shadow_step(state: dict, now: datetime):
+    """
+    Fibonacci Pivot Shadow Engine counterpart to run_shadow_tracker_step()
+    -- same candle-fetch/process_trade_candles() mechanism, applied to
+    state["fib_pivot_shadow_trades"], dispatched via
+    _dispatch_fib_pivot_shadow_events() (log-only, never Telegram).
+
+    No-op entirely unless config.FIB_PIVOT_SHADOW_MODE_ENABLED is True.
+    """
+    if not config.FIB_PIVOT_SHADOW_MODE_ENABLED:
+        return
+
+    for trade_id, trade in state.get("fib_pivot_shadow_trades", {}).items():
+        if trade["status"] in TERMINAL_STATUSES:
+            continue
+        if not poll_tier.due(trade, now, config.SHADOW_POLL_ALWAYS_FROM_NSE):
+            continue
+        try:
+            candles = market_data.get_1min_candles_since(
+                trade["instrument_key"], trade["last_processed_ts"]
+            )
+            poll_tier.mark(trade, now)
+            if not candles:
+                continue
+            events = tracker.process_trade_candles(trade, candles)
+            _dispatch_fib_pivot_shadow_events(trade, events)
+            shadow_notify.notify_events(trade, events)
+        except (BrokerAPIError, TelegramFailure) as exc:
+            # Same per-trade containment posture as run_shadow_tracker_step().
+            log.error("Fib Pivot shadow trade %s: tracker step failed (%s: %s) -- continuing "
+                      "with remaining trades; this one will be retried next run.",
+                      trade_id, type(exc).__name__, exc)
 
 
+def _dispatch_orb_pivot_shadow_events(trade: dict, events: list):
+    """ORBPIVOT_SHADOW_* log-only outcome lines (never Telegram); strategy name is included."""
+    tag = {"ENTRY_ACTIVATED": "ENTRY_ACTIVATED", "T1_HIT": "OUTCOME_T1_FIRST", "T2_HIT": "OUTCOME_T2_FIRST",
+           "SL_HIT": "OUTCOME_SL_FIRST", "NOT_ENTERED": "OUTCOME_NOT_ENTERED",
+           "EOD_CLOSED": "OUTCOME_TIMEOUT", "AMBIGUOUS": "OUTCOME_AMBIGUOUS",
+           "AMBIGUOUS_AFTER_T1": "OUTCOME_AMBIGUOUS"}
+    for event in events:
+        name = tag.get(event["type"])
+        if name is None:
+            continue
+        log.info("ORBPIVOT_SHADOW_%s strategy=%s wide_prev_day=%s %s %s strike=%s candidate_id=%s%s",
+                 name, trade.get("strategy"), trade.get("wide_prev_day"), trade["symbol"], trade["direction"], trade["strike"],
+                 trade.get("candidate_id"), _shadow_entry_context(trade) if event["type"] in
+                 ("ENTRY_ACTIVATED", "SL_HIT") else "")
 
 
+def create_sweep_shadow_candidates(state: dict, now: datetime):
+    """Liquidity-sweep / sweep+FVG shadow engine (app/engines/sweep_reversal/). One trade per strategy+symbol per day."""
+    if not config.SWEEP_SHADOW_ENABLED:
+        return
+    candidates = sweep_engine.detect_all_sweep_setups(state, now.hour * 60 + now.minute)
+    if not candidates:
+        return
+    trades = state.setdefault("sweep_shadow_trades", {})
+    for candidate in candidates:
+        try:
+            _create_one_sweep_shadow(state, now, trades, candidate)
+        except Exception as exc:         # strategies are independent: one failing candidate never blocks the rest
+            log.error("SWEEP_SHADOW_CREATE_FAILED %s %s: %s: %s", candidate.get("strategy"), candidate.get("symbol"),
+                      type(exc).__name__, exc)
 
 
+def _create_one_sweep_shadow(state: dict, now: datetime, trades: dict, candidate: dict):
+    if any(t.get("strategy") == candidate["strategy"] and t["symbol"] == candidate["symbol"]
+           for t in trades.values()):
+        return
+    key = f"SWEEP-{candidate['strategy']}-{candidate['symbol']}"
+    seq = state["next_seq"].get(key, 0) + 1
+    state["next_seq"][key] = seq
+    trade_id = f"{key}-{candidate['direction']}-{now.strftime('%Y%m%d-%H%M')}-{seq:02d}"
+    trade = new_trade_record(candidate, trade_id, now, f"SweepShadow {len(trades) + 1}")
+    trade["probability_status"] = "shadow_only"
+    trade["execution_mode"] = "shadow"
+    trade["live_alert_sent"] = False
+    trade["candidate_id"] = (f"{candidate['strategy']}:{candidate['symbol']}:{candidate['direction']}:"
+                             f"{candidate['strike']}:{candidate['expiry']}")
+    trade["engine"] = "sweep_reversal"
+    trade["sweep_extreme"] = candidate.get("sweep_extreme")
+    trade["fvg"] = candidate.get("fvg")
+    trade["level_name"], trade["level_value"] = candidate.get("pivot_level_name"), candidate.get("pivot_level_value")
+    for _k in ("entry_oi", "entry_volume", "spread_pct"):
+        trade[_k] = candidate.get(_k)
+    trades[trade_id] = trade
+    log.info("SWEEP_SHADOW_CANDIDATE_CREATED trade_id=%s strategy=%s %s %s strike=%s level=%s extreme=%s fvg=%s",
+             trade_id, trade["strategy"], trade["symbol"], trade["direction"], trade["strike"],
+             candidate.get("pivot_level_name"), candidate.get("sweep_extreme"), candidate.get("fvg"))
+    shadow_notify.notify_created(state, trade, now)
 
 
+def run_sweep_shadow_step(state: dict, now: datetime):
+    """Tracker step for state["sweep_shadow_trades"] (same mechanism as the ORB step)."""
+    if not config.SWEEP_SHADOW_ENABLED:
+        return
+    for trade_id, trade in state.get("sweep_shadow_trades", {}).items():
+        if trade["status"] in TERMINAL_STATUSES:
+            continue
+        if not poll_tier.due(trade, now, config.SHADOW_POLL_ALWAYS_FROM_NSE):
+            continue
+        try:
+            candles = market_data.get_1min_candles_since(trade["instrument_key"], trade["last_processed_ts"])
+            poll_tier.mark(trade, now)
+            if not candles:
+                continue
+            _events = tracker.process_trade_candles(trade, candles)
+            for ev in _events:
+                log.info("SWEEP_SHADOW_%s strategy=%s %s %s strike=%s candidate_id=%s", ev["type"], trade.get("strategy"),
+                         trade["symbol"], trade["direction"], trade["strike"], trade.get("candidate_id"))
+            shadow_notify.notify_events(trade, _events)
+        except (BrokerAPIError, TelegramFailure) as exc:
+            log.error("Sweep shadow trade %s: tracker step failed (%s: %s) -- retry next run.",
+                      trade_id, type(exc).__name__, exc)
 
 
+def create_orb_pivot_shadow_candidates(state: dict, now: datetime):
+    """
+    ORB15 + pivot-break shadow engines (app/engines/orb_pivot/). Stores in
+    state["orb_pivot_shadow_trades"] only; never Telegram. At most ONE trade
+    per strategy+symbol per day (the backtest took only the first signal).
+    """
+    if not config.ORB_PIVOT_SHADOW_MODE_ENABLED:
+        return
+    candidates = orb_pivot_engine.detect_all_orb_pivot_setups()
+    if not candidates:
+        return
+    trades = state.setdefault("orb_pivot_shadow_trades", {})
+    for candidate in candidates:
+        if candidate["strategy"] == "vwap_scalp":
+            mine = [t for t in trades.values()
+                    if t.get("strategy") == "vwap_scalp" and t["symbol"] == candidate["symbol"]]
+            if (len(mine) >= config.VWAP_SCALP_MAX_PER_DAY
+                    or any(t["status"] not in TERMINAL_STATUSES for t in mine)
+                    or any(t.get("signal_ts") == candidate.get("signal_ts") for t in mine)):
+                continue
+        elif any(t.get("strategy") == candidate["strategy"] and t["symbol"] == candidate["symbol"]
+                 for t in trades.values()):
+            continue
+        key = f"ORBPIVOT-{candidate['strategy']}-{candidate['symbol']}"
+        seq = state["next_seq"].get(key, 0) + 1
+        state["next_seq"][key] = seq
+        trade_id = f"{key}-{candidate['direction']}-{now.strftime('%Y%m%d-%H%M')}-{seq:02d}"
+        trade = new_trade_record(candidate, trade_id, now, f"OrbPivotShadow {len(trades) + 1}")
+        trade["probability_status"] = "shadow_only"
+        trade["execution_mode"] = "shadow"
+        trade["live_alert_sent"] = False
+        trade["candidate_id"] = (f"{candidate['strategy']}:{candidate['symbol']}:{candidate['direction']}:"
+                                 f"{candidate['strike']}:{candidate['expiry']}")
+        trade["engine"] = "orb_pivot"
+        trade["wide_prev_day"] = candidate.get("wide_prev_day")
+        trade["signal_ts"] = candidate.get("signal_ts")
+        for _k in ("entry_oi", "entry_volume", "spread_pct"):
+            trade[_k] = candidate.get(_k)
+        trades[trade_id] = trade
+        log.info("ORBPIVOT_SHADOW_CANDIDATE_CREATED trade_id=%s strategy=%s %s %s strike=%s level=%s",
+                 trade_id, trade["strategy"], trade["symbol"], trade["direction"], trade["strike"],
+                 candidate.get("pivot_level_name"))
+        shadow_notify.notify_created(state, trade, now)
 
 
+def run_orb_pivot_shadow_step(state: dict, now: datetime):
+    """Tracker step for state["orb_pivot_shadow_trades"] (same mechanism as the fib pivot step)."""
+    if not config.ORB_PIVOT_SHADOW_MODE_ENABLED:
+        return
+    for trade_id, trade in state.get("orb_pivot_shadow_trades", {}).items():
+        if trade["status"] in TERMINAL_STATUSES:
+            continue
+        if not poll_tier.due(trade, now, config.SHADOW_POLL_ALWAYS_FROM_NSE):
+            continue
+        try:
+            candles = market_data.get_1min_candles_since(trade["instrument_key"], trade["last_processed_ts"])
+            poll_tier.mark(trade, now)
+            if not candles:
+                continue
+            _events = tracker.process_trade_candles(trade, candles)
+            _dispatch_orb_pivot_shadow_events(trade, _events)
+            shadow_notify.notify_events(trade, _events)
+        except (BrokerAPIError, TelegramFailure) as exc:
+            log.error("ORB/pivot shadow trade %s: tracker step failed (%s: %s) -- retry next run.",
+                      trade_id, type(exc).__name__, exc)
 
 
+def create_rfp_shadow_candidates(state: dict, now: datetime):
+    """Regime-First Pullback shadow engine (rfp_nse.py / rfp.py). One trade per symbol per day, state["rfp_shadow_trades"], no live alerts."""
+    if not getattr(config, "RFP_SHADOW_ENABLED", False):
+        return
+    candidates = rfp_nse.detect_all_rfp_setups()
+    if not candidates:
+        return
+    trades = state.setdefault("rfp_shadow_trades", {})
+    for candidate in candidates:
+        if any(t["symbol"] == candidate["symbol"] for t in trades.values()):
+            continue
+        key = f"RFP-{candidate['symbol']}"
+        seq = state["next_seq"].get(key, 0) + 1
+        state["next_seq"][key] = seq
+        trade_id = f"{key}-{candidate['direction']}-{now.strftime('%Y%m%d-%H%M')}-{seq:02d}"
+        trade = new_trade_record(candidate, trade_id, now, f"RFP {len(trades) + 1}")
+        trade["probability_status"] = "shadow_only"
+        trade["execution_mode"] = "shadow"
+        trade["live_alert_sent"] = False
+        trade["candidate_id"] = (f"rfp:{candidate['symbol']}:{candidate['direction']}:"
+                                 f"{candidate['strike']}:{candidate['expiry']}")
+        trade["engine"] = "rfp"
+        trade["be_trigger_pct"] = candidate.get("be_trigger_pct")
+        trade["regime"], trade["regime_score"] = candidate.get("regime"), candidate.get("regime_score")
+        for _k in ("entry_oi", "entry_volume", "spread_pct"):
+            trade[_k] = candidate.get(_k)
+        trades[trade_id] = trade
+        log.info("RFP_SHADOW_CANDIDATE_CREATED trade_id=%s %s %s strike=%s regime=%s score=%s", trade_id,
+                 trade["symbol"], trade["direction"], trade["strike"], trade.get("regime"), trade.get("regime_score"))
 
 
+def run_rfp_shadow_step(state: dict, now: datetime):
+    """Tracker step for state["rfp_shadow_trades"] (same mechanism as the ORB step; per-trade break-even stop lives in tracker)."""
+    if not getattr(config, "RFP_SHADOW_ENABLED", False):
+        return
+    for trade_id, trade in state.get("rfp_shadow_trades", {}).items():
+        if trade["status"] in TERMINAL_STATUSES:
+            continue
+        if not poll_tier.due(trade, now, config.SHADOW_POLL_ALWAYS_FROM_NSE):
+            continue
+        try:
+            candles = market_data.get_1min_candles_since(trade["instrument_key"], trade["last_processed_ts"])
+            poll_tier.mark(trade, now)
+            if not candles:
+                continue
+            for ev in tracker.process_trade_candles(trade, candles):
+                log.info("RFP_SHADOW_%s %s %s strike=%s candidate_id=%s", ev["type"], trade["symbol"], trade["direction"],
+                         trade["strike"], trade.get("candidate_id"))
+        except (BrokerAPIError, TelegramFailure) as exc:
+            log.error("RFP shadow trade %s: tracker step failed (%s: %s) -- retry next run.", trade_id, type(exc).__name__, exc)
 
 
 if __name__ == "__main__":
