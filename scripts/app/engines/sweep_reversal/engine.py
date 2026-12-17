@@ -91,13 +91,11 @@ def _scan_symbol(symbol, session, state=None, now_mins=None):
                 out.append(fs)
         except Exception as exc:
             _logger.error("OIFLOW_FAILED %s: %s: %s", symbol, type(exc).__name__, exc)
-    for name, fn in (("sweep", signals.detect_sweep), ("sweep_fvg", signals.detect_sweep_fvg),
-                     ("amd", signals.detect_amd), ("fvg", None),
+    # sweep_fvg, amd, gap_orb, pdhl_retest retired 2026-12-17 (owner request: keep the top-25 strategies only)
+    for name, fn in (("sweep", signals.detect_sweep), ("fvg", None),
                      ("ema_pb", lambda c, ph, pl: signals.detect_ema_pullback(c, signals.NSE_EMA_WINDOW)),
-                     ("gap_orb", lambda c, ph, pl: signals.detect_gap_orb(c, prev.get("close"))),
                      ("bos", lambda c, ph, pl: signals.detect_bos(c, atr)),
                      ("order_block", lambda c, ph, pl: signals.detect_order_block(c, atr)),
-                     ("pdhl_retest", lambda c, ph, pl: signals.detect_pdhl_retest(c, ph, pl, atr)),
                      ("vwap_pb", lambda c, ph, pl: signals.detect_vwap_pullback(c)),
                      ("ema_cross", lambda c, ph, pl: signals.detect_ema_cross(c, signals.NSE_EMA_WINDOW))):
         try:

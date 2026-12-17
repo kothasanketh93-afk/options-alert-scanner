@@ -94,18 +94,7 @@ def _scan_symbol(symbol, session):
         s = _build_setup("orb15", symbol, orb, atr, config.ORB15_TARGET_ATR_MULT, session, wide)
         if s:
             out.append(s)
-    pb = (signals.detect_pivot_break(today, prev["high"], prev["low"], prev["close"])
-          if symbol in config.ORB_PIVOT_SYMBOLS else None)
-    if pb:
-        s = _build_setup("pivot_break", symbol, pb, atr, config.PIVOT_BREAK_TARGET_ATR_MULT, session, wide)
-        if s:
-            out.append(s)
-    pdhl = (signals.detect_pdhl_retest(today, prev["high"], prev["low"])
-            if symbol in config.PDHL_SYMBOLS else None)
-    if pdhl:
-        s = _build_setup("pdhl_retest", symbol, pdhl, atr, config.PDHL_TARGET_ATR_MULT, session, wide)
-        if s:
-            out.append(s)
+    # pivot_break and pdhl_retest retired 2026-12-17 (owner request: keep the top-25 strategies only)
     if getattr(config, "VWAP_SCALP_ENABLED", False) and symbol in config.VWAP_SCALP_SYMBOLS:
         sc = signals.detect_vwap_scalp(today)
         if sc:
