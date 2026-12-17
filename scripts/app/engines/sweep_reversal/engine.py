@@ -86,18 +86,14 @@ def _scan_symbol(symbol, session, state=None, now_mins=None):
     out = []
     if state is not None and now_mins is not None:
         try:
-            fs = _flow_setup(symbol, session, state, now_mins, atr)
-            if fs:
-                out.append(fs)
+            # oi_flow alerts retired 2026-12-17; the call stays because it refreshes state["flow_snap"] (live price strip in the app)
+            _flow_setup(symbol, session, state, now_mins, atr)
         except Exception as exc:
             _logger.error("OIFLOW_FAILED %s: %s: %s", symbol, type(exc).__name__, exc)
-    # sweep_fvg, amd, gap_orb, pdhl_retest retired 2026-12-17 (owner request: keep the top-25 strategies only)
-    for name, fn in (("sweep", signals.detect_sweep), ("fvg", None),
-                     ("ema_pb", lambda c, ph, pl: signals.detect_ema_pullback(c, signals.NSE_EMA_WINDOW)),
-                     ("bos", lambda c, ph, pl: signals.detect_bos(c, atr)),
-                     ("order_block", lambda c, ph, pl: signals.detect_order_block(c, atr)),
-                     ("vwap_pb", lambda c, ph, pl: signals.detect_vwap_pullback(c)),
-                     ("ema_cross", lambda c, ph, pl: signals.detect_ema_cross(c, signals.NSE_EMA_WINDOW))):
+    # Retired 2026-12-17 (owner request: keep main + live + trade_score + top-15 only): sweep_fvg, amd, gap_orb, pdhl_retest,
+    # fvg, bos, order_block, vwap_pb, ema_cross. Detectors stay in signals.py because the MCX scanner shares them.
+    for name, fn in (("sweep", signals.detect_sweep),
+                     ("ema_pb", lambda c, ph, pl: signals.detect_ema_pullback(c, signals.NSE_EMA_WINDOW))):
         try:
             sig = signals.detect_fvg(today, atr) if fn is None else fn(today, prev["high"], prev["low"])
             if sig:
