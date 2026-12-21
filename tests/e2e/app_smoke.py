@@ -45,6 +45,9 @@ async def main():
                 check(await pg.evaluate("lotChip(null,null,65)")=='' , 'lot chip empty without price')
                 await pg.click('.tabs button[data-v="today"]'); await pg.wait_for_timeout(800)
                 check(await pg.evaluate("!!document.getElementById('trendb')"), 'trend badge slot present on Today')
+                rc = await pg.evaluate("(async()=>{const d=document.createElement('div');d.innerHTML=rateChip({_src:'MCX',_live:false,strategy:'ema_pb_wsl'})+rateChip({_src:'NSE',_live:true,strategy:'x'});document.body.appendChild(d);const keys=[...d.querySelectorAll('.srate')].map(e=>e.dataset.rk);await ratePaint();const out=[...d.querySelectorAll('.srate')].map(e=>e.innerText);d.remove();return {keys,out}})()")
+                check(rc['keys']==['MCX|ema_pb_wsl','NSE|live_scored'], f'rating keys {rc["keys"]}')
+                check(len(rc['out'][0])>0 and ('★' in rc['out'][0] or 'rating' in rc['out'][0].lower() or 'రేటింగ్' in rc['out'][0]), f'rating renders: {rc["out"][0][:80]!r}')
                 await pg.click('.tabs button[data-v="settings"]'); await pg.wait_for_timeout(800)
                 await pg.wait_for_timeout(800); ut = await pg.inner_text('#upd'); check('Latest APK' in ut and '1 Dec' in ut, f'updates card shows APK date: {ut[:90]!r}')
                 # CSV export

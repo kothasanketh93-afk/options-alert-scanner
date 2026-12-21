@@ -380,3 +380,5 @@ body{background-image:radial-gradient(1200px 400px at 85% -120px,color-mix(in sr
 .inf-q b,.inf-g b,.inf-les b,.inf-tip b,.inf-it .bk-sub b,#inf-body .card>div>b{white-space:normal;overflow-wrap:anywhere;font-size:15.5px;line-height:1.45;font-variant-numeric:normal}.inf-q>div:first-child{margin-bottom:6px}
 .lotchip{padding:0 12px 6px;font-size:12.5px;color:var(--mut)}.lotchip.warn{color:var(--fg)}
 .trendb{margin:6px 0;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:13px}.trendb.up{border-color:var(--ok)}.trendb.dn{border-color:var(--bad)}.trendb .mut{font-size:11.5px;margin-top:2px}
+
+.srate{padding:0 12px 6px;font-size:12.5px;color:var(--mut)}.srate:empty{display:none}
