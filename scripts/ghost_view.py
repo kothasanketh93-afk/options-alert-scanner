@@ -99,6 +99,74 @@ def compute(trade: dict, candles: list, close_default=(15, 30)) -> dict:
             "ref": round(ref, 2)}
 
 
+LIVE_GAP_MIN = 8                      # re-check an open not-entered trade at most this often
+LIVE_DONE = ("T2", "SL", "T1_THEN_SL", "BOTH")
+
+
+def live_state(trade: dict, candles: list, now: datetime, close_default=(15, 30)) -> dict:
+    """Intraday 'what would have happened' for a NOT_ENTERED trade, from the alert minute to now (information only).
+
+    state: OPEN (no level yet) | T1 (T1 touched, T2 not yet) | T2 (T2 touched before the stop) | SL (stop touched first)
+           | T1_THEN_SL (T1 first, then the stop) | BOTH (same candle touched T1 and the stop). 't' = HH:MM of the latest change."""
+    ref, sl, t1, t2 = (_f(trade.get(k)) for k in ("alert_premium", "stop_loss", "target_1", "target_2"))
+    start, close = _ts(trade.get("alert_time")), _close_dt(trade, close_default)
+    if not (ref and sl and t1) or start is None:
+        raise LookupError("missing levels")
+    rows = []
+    for c in candles or []:
+        t = _ts(c.get("timestamp"))
+        if t is not None and t >= start.replace(second=0, microsecond=0) and (close is None or t < close):
+            rows.append((t, _f(c.get("high")), _f(c.get("low"))))
+    rows = sorted(r for r in rows if r[1] is not None and r[2] is not None)
+    if not rows:
+        raise LookupError("no candles after alert")
+    state, at = "OPEN", None
+    for t, h, l in rows:
+        if state == "OPEN":
+            up, dn = h >= t1, l <= sl
+            if up and dn:
+                state, at = "BOTH", t
+            elif up:
+                state, at = ("T2" if t2 and h >= t2 else "T1"), t
+            elif dn:
+                state, at = "SL", t
+        elif state == "T1":
+            if t2 and h >= t2:
+                state, at = "T2", t
+            elif l <= sl:
+                state, at = "T1_THEN_SL", t
+        if state in LIVE_DONE:
+            break
+    return {"state": state, "t": at.strftime("%H:%M") if at else None, "as_of": now.isoformat(timespec="minutes")}
+
+
+def attach_live(trades, candles_fn, now: datetime, log=None, close_default=(15, 30)) -> int:
+    """During the session: refresh trade['ghost_live'] for open NOT_ENTERED trades (throttled). Never raises, never touches outcomes."""
+    done = 0
+    for t in trades:
+        try:
+            if not _is_ne(t) or not t.get("instrument_key"):
+                continue
+            close = _close_dt(t, close_default)
+            if close is None or now >= close or "result" in (t.get("ghost_view") or {}):
+                continue
+            gl = t.get("ghost_live") or {}
+            if gl.get("state") in LIVE_DONE:
+                continue
+            last = _ts(gl.get("as_of"))
+            if last is not None and (now - last).total_seconds() < LIVE_GAP_MIN * 60:
+                continue
+            if not all(_f(t.get(k)) for k in ("alert_premium", "stop_loss", "target_1")):
+                continue
+            since = (_ts(t["alert_time"]) - timedelta(minutes=1)).isoformat()
+            t["ghost_live"] = live_state(t, candles_fn(t["instrument_key"], since), now, close_default)
+            done += 1
+        except Exception as exc:
+            if log:
+                log.warning("GHOST_LIVE %s failed: %s", t.get("trade_id"), exc)
+    return done
+
+
 def attach_all(trades, candles_fn, now: datetime, log=None, close_default=(15, 30)) -> int:
     """Fetch candles (candles_fn(key, since_iso) -> list) once per eligible trade and store trade["ghost_view"]. Never raises."""
     done = 0

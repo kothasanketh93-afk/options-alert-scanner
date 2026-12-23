@@ -54,3 +54,30 @@ def test_attach_all_retries_then_gives_up():
     assert not g.eligible(t, now) and not g.hold_row(t, now)
     ok = T()
     assert g.attach_all([ok], lambda k, s: [C("10:01", 125, 100)], now) == 1 and ok["ghost_view"]["result"] == "T1_FIRST"
+
+
+NOW = datetime(2026, 11, 19, 11, 0, tzinfo=IST)
+
+
+def test_live_state_levels_in_order():
+    t = T(target_2=140)
+    assert g.live_state(t, [C("10:01", 110, 95)], NOW)["state"] == "OPEN"
+    assert g.live_state(t, [C("10:01", 125, 95)], NOW) == {"state": "T1", "t": "10:01", "as_of": "2026-11-19T11:00+05:30"}
+    assert g.live_state(t, [C("10:01", 125, 95), C("10:07", 145, 120)], NOW)["state"] == "T2"
+    assert g.live_state(t, [C("10:01", 125, 95), C("10:07", 130, 85)], NOW)["state"] == "T1_THEN_SL"
+    assert g.live_state(t, [C("10:01", 105, 85)], NOW)["state"] == "SL"
+    assert g.live_state(t, [C("10:01", 125, 85)], NOW)["state"] == "BOTH"
+
+
+def test_attach_live_throttle_and_stop():
+    calls = []
+    fn = lambda k, since: calls.append(1) or [C("10:01", 105, 95)]
+    t = T(target_2=140)
+    assert g.attach_live([t], fn, NOW) == 1 and t["ghost_live"]["state"] == "OPEN"
+    assert g.attach_live([t], fn, NOW + timedelta(minutes=3)) == 0          # throttled
+    assert g.attach_live([t], fn, NOW + timedelta(minutes=9)) == 1
+    t["ghost_live"] = {"state": "SL", "as_of": NOW.isoformat()}
+    assert g.attach_live([t], fn, NOW + timedelta(minutes=30)) == 0         # decided, no more calls
+    assert g.attach_live([T()], fn, datetime(2026, 11, 19, 15, 40, tzinfo=IST)) == 0   # after close: ghost_view's job
+    entered = T(status="T2_HIT")
+    assert g.attach_live([entered], fn, NOW) == 0 and len(calls) == 2
