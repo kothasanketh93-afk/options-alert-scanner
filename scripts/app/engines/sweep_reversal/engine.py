@@ -90,9 +90,9 @@ def _scan_symbol(symbol, session, state=None, now_mins=None):
             _flow_setup(symbol, session, state, now_mins, atr)
         except Exception as exc:
             _logger.error("OIFLOW_FAILED %s: %s: %s", symbol, type(exc).__name__, exc)
-    # gap_orb and pdhl_retest restored 2026-12-21 (best NSE results so far, small samples). Still retired: sweep_fvg, amd, fvg, bos,
+    # gap_orb and pdhl_retest restored 2026-12-21, sweep_fvg restored 2026-12-23 (owner request). Still retired: amd, fvg, bos,
     # order_block, vwap_pb, ema_cross. Detectors stay in signals.py because the MCX scanner shares them.
-    for name, fn in (("sweep", signals.detect_sweep),
+    for name, fn in (("sweep", signals.detect_sweep), ("sweep_fvg", signals.detect_sweep_fvg),
                      ("ema_pb", lambda c, ph, pl: signals.detect_ema_pullback(c, signals.NSE_EMA_WINDOW)),
                      ("gap_orb", lambda c, ph, pl: signals.detect_gap_orb(c, prev.get("close"))),
                      ("pdhl_retest", lambda c, ph, pl: signals.detect_pdhl_retest(c, ph, pl, atr))):
