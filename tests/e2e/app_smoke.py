@@ -47,6 +47,8 @@ async def main():
                 check(await pg.evaluate("!!document.getElementById('trendb')"), 'trend badge slot present on Today')
                 lc = await pg.evaluate("levelsCard({levels:{for_date:'2026-12-28',by:{NIFTY:{asof:'2026-12-24',close:25526,pdh:25600,pdl:25450,p:25525.3,r1:25600.5,r2:25675,r3:25750,s1:25450.6,s2:25375,s3:25300,cpr_lo:25520,cpr_hi:25530,wk_h:25800,wk_l:25400,m_h:26000,m_l:25200,rnd_dn:25500,rnd_up:25600}}}})")
                 check('NIFTY' in lc and '25,600.5' in lc and 'R3' in lc and 'S3' in lc, f'levels card renders {lc[:60]!r}')
+                sl = await pg.evaluate("stocksLv({stocks:{BIOCON:{close:433,pdh:440,pdl:430,p:434,r1:438,r2:442,s1:429,s2:425,wk_h:447,wk_l:420},TCS:{close:3000,pdh:3010,pdl:2980,p:2995,r1:3010,r2:3025,s1:2980,s2:2965,wk_h:3050,wk_l:2950}}})")
+                check('BIOCON' in sl and 'TCS' in sl and 'lvq' in sl and 'data-s="BIOCON"' in sl, 'stock levels table renders')
                 nxt = await pg.evaluate("levelsCard({levels:null,levels_next:{for_date:'2026-12-28',by:{NIFTY:{asof:'2026-12-28',close:1,pdh:1,pdl:1,p:1,r1:2,r2:3,r3:4,s1:0,s2:0,s3:0,cpr_lo:1,cpr_hi:1,wk_h:1,wk_l:1,m_h:1,m_l:1,rnd_dn:0,rnd_up:100}}}})+levelsCard({})")
                 check('next session' in nxt or 'తర్వాతి' in nxt, 'levels_next preferred after close')
                 gt = await pg.evaluate("[ghostTxt({_s:'NOT_ENTERED',ghost_live:{state:'T2',t:'10:07'}}),ghostTxt({_s:'NOT_ENTERED',ghost_live:{state:'OPEN'}}),ghostTxt({_s:'NOT_ENTERED',ghost_view:{result:'SL_FIRST'}}),ghostTxt({_s:'SL_HIT',ghost_live:{state:'T2'}})]")

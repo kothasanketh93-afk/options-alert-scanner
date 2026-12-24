@@ -34,7 +34,11 @@ def compute(symbol: str, candles: list, before_date: str):
             "rnd_dn": below, "rnd_up": below + step}
 
 
-def run_step(state: dict, now: datetime, candles_fn, key_fn, log=None, close_hhmm=(15, 35)) -> int:
+STOCK_FIELDS = ("close", "pdh", "pdl", "p", "r1", "r2", "s1", "s2", "wk_h", "wk_l")
+STOCK_CAP = 60                                   # keeps the state file and the daily-candle calls small
+
+
+def run_step(state: dict, now: datetime, candles_fn, key_fn, log=None, close_hhmm=(15, 35), stocks=()) -> int:
     """Fill state["levels"] once per day and state["levels_next"] once after the close. Never raises."""
     today, done = now.strftime("%Y-%m-%d"), 0
     plan = [("levels", today)]
@@ -52,7 +56,15 @@ def run_step(state: dict, now: datetime, candles_fn, key_fn, log=None, close_hhm
             except Exception as exc:
                 if log:
                     log.warning("LEVELS %s %s failed: %s: %s", key, sym, type(exc).__name__, exc)
+        st = {}
+        for sym in list(dict.fromkeys(stocks))[:STOCK_CAP]:
+            try:
+                lv = compute(sym, candles_fn(key_fn(sym), 30), before)
+                if lv:
+                    st[sym] = {k: lv[k] for k in STOCK_FIELDS}
+            except Exception:
+                pass
         if by:
-            state[key] = {"for_date": today, "by": by}
+            state[key] = {"for_date": today, "by": by, "stocks": st}
             done += 1
     return done

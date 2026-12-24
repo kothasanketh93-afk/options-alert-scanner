@@ -32,3 +32,11 @@ def test_run_step_once_per_day_and_next_after_close():
     assert dl.run_step(st, post, fn, lambda s: s) == 1 and st["levels_next"]["for_date"] == "2026-12-28"
     bad = {}
     assert dl.run_step(bad, pre, lambda k, n: 1 / 0, lambda s: s) == 0 and bad == {}   # failures never raise
+
+
+def test_stock_levels_compact_and_capped():
+    st = {}
+    syms = [f"S{i}" for i in range(80)] + ["S1"]           # duplicate + over the cap
+    dl.run_step(st, datetime(2026, 12, 28, 9, 30), lambda k, n: bars(25), lambda s: s, stocks=syms)
+    sk = st["levels"]["stocks"]
+    assert len(sk) == dl.STOCK_CAP and set(sk["S0"]) == set(dl.STOCK_FIELDS) and sk["S0"]["pdh"] == 134

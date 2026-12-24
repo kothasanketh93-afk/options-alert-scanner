@@ -785,7 +785,8 @@ def run_levels_step(state: dict, now: datetime):
     """Daily support/resistance per index for the app (information only)."""
     import daily_levels
     from option_chain import resolve_underlying_key
-    n = daily_levels.run_step(state, now, market_data.get_recent_daily_candles, resolve_underlying_key, log)
+    n = daily_levels.run_step(state, now, market_data.get_recent_daily_candles, resolve_underlying_key, log,
+                              stocks=list(getattr(config, "STOCK_SYMBOLS", []) or []))
     if n:
         log.info("LEVELS computed (%d set(s))", n)
 
