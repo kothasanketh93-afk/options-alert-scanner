@@ -781,6 +781,15 @@ def run_ghost_live_step(state: dict, now: datetime):
         log.info("GHOST_LIVE refreshed %d not-entered trade(s)", n)
 
 
+def run_levels_step(state: dict, now: datetime):
+    """Daily support/resistance per index for the app (information only)."""
+    import daily_levels
+    from option_chain import resolve_underlying_key
+    n = daily_levels.run_step(state, now, market_data.get_recent_daily_candles, resolve_underlying_key, log)
+    if n:
+        log.info("LEVELS computed (%d set(s))", n)
+
+
 def maybe_send_weekly_lesson(state: dict, now: datetime):
     """Monday, first run from 09:00: this week's Telugu concept lesson (weekly_lesson.py). Best-effort, once."""
     if now.weekday() != 0 or (now.hour, now.minute) < (9, 0) or state.get("weekly_lesson_sent"):
@@ -1164,6 +1173,10 @@ def main():
             run_ghost_live_step(state, now)
         except Exception as exc:
             log.error("Ghost live step failed (%s: %s) -- continuing.", type(exc).__name__, exc)
+        try:
+            run_levels_step(state, now)
+        except Exception as exc:
+            log.error("Levels step failed (%s: %s) -- continuing.", type(exc).__name__, exc)
 
         try:
             run_sell_view_step(state)
