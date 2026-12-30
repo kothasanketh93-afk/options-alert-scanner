@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import requests  # noqa: E402
 from angelone import AngelOneBroker, BASE_URL, SCRIP_MASTER_URL  # noqa: E402
 
-NAMES = ("GOLDM", "GOLD", "CRUDEOIL")
+NAMES = tuple(x for x in os.environ.get("MCX_NAMES", "GOLDM,GOLD,CRUDEOIL").split(",") if x)
 INSTR = {}
 START = date(2022, 1, 3)
 OUT_DIR = os.environ.get("EXPORT_DIR", "history_out_angel_mcx")
